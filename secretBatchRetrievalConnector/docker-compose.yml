@@ -13,7 +13,7 @@ services:
       - $PWD/secretBatchRetrievalConnector/test:/test
 
   ado-extension:
-    image: node:18
+    image: ado-extension:${BUILD_NUMBER}
     build: 
       context: .
       dockerfile: Dockerfile.test
