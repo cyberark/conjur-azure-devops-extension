@@ -17,6 +17,7 @@ services:
     build: 
       context: .
       dockerfile: Dockerfile.test
+    pull_policy: build
     environment:
       CONJUR_APPLIANCE_URL:
       CONJUR_ACCOUNT:
