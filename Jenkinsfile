@@ -17,12 +17,13 @@ if (params.MODE == "PROMOTE") {
     // Anything added to assetDirectory will be attached to the Github Release
     infrapool.agentSh """
       ls "${assetDirectory}"
+      summon -f ./secrets_publish.yml ./secretBatchRetrievalConnector/bin/publish.sh
     """
-
+    return
   }
+  return
   // here we copy the release from github enterprise to github.com
   release.copyEnterpriseRelease(params.VERSION_TO_PROMOTE)
-  return
 }
 
 pipeline {
