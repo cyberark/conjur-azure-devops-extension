@@ -15,6 +15,10 @@ if (params.MODE == "PROMOTE") {
     // Any version number updates from sourceVersion to targetVersion occur here
     // Any publishing of targetVersion artifacts occur here
     // Anything added to assetDirectory will be attached to the Github Release
+    infrapool.agentSh """
+      ls "${assetDirectory}"
+    """
+
   }
   // here we copy the release from github enterprise to github.com
   release.copyEnterpriseRelease(params.VERSION_TO_PROMOTE)
