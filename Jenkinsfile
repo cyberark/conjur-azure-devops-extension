@@ -10,6 +10,7 @@ properties([
 
 // Performs release promotion.  No other stages will be run
 if (params.MODE == "PROMOTE") {
+
   release.promote(params.VERSION_TO_PROMOTE) { sourceVersion, targetVersion, assetDirectory ->
     // Any assets from sourceVersion Github release are available in assetDirectory
     // Any version number updates from sourceVersion to targetVersion occur here
@@ -17,6 +18,9 @@ if (params.MODE == "PROMOTE") {
     // Anything added to assetDirectory will be attached to the Github Release
     infrapool.agentSh """
       ls "${assetDirectory}"
+      cp "${assetDirectory}/CyberArk.cyberark-conjur-credentials-${targetVersion}.vsix" ./CyberArk.cyberark-conjur-credentials-${targetVersion}.vsix"
+      
+      export TARGET_VERSION="v${targetVersion}"
       summon -f ./secrets_publish.yml ./secretBatchRetrievalConnector/bin/publish.sh
     """
     return
