@@ -13,13 +13,15 @@ services:
       - $PWD/secretBatchRetrievalConnector/test:/test
 
   ado-extension:
-    image: node:18
+    image: ado-extension:${BUILD_NUMBER:-tester}
     build: 
       context: .
       dockerfile: Dockerfile.test
+    pull_policy: build
     environment:
       CONJUR_APPLIANCE_URL:
       CONJUR_ACCOUNT:
       CONJUR_AUTHN_LOGIN:
       CONJUR_AUTHN_API_KEY:
       CONJUR_SSL_CERTIFICATE:     
+
