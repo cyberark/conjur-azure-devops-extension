@@ -3,7 +3,7 @@ services:
     image: registry2.itci.conjur.net/conjur-appliance:5.16.17
     security_opt:
       - seccomp:unconfined # --security-opt seccomp=unconfined
-      - no-new-privileges=true
+      - no-new-privileges:true
     hostname: conjur
     ports:
       - "443:443"
