@@ -18,7 +18,7 @@ if (params.MODE == "PROMOTE") {
     // Anything added to assetDirectory will be attached to the Github Release
     infrapool.agentSh """
       ls "${assetDirectory}"
-      cp "${assetDirectory}/CyberArk.cyberark-conjur-credentials-${targetVersion}.vsix" ./CyberArk.cyberark-conjur-credentials-${targetVersion}.vsix"
+      cp "${assetDirectory}/CyberArk.cyberark-conjur-credentials-${targetVersion}.vsix" "./CyberArk.cyberark-conjur-credentials-${targetVersion}.vsix"
       
       export TARGET_VERSION="v${targetVersion}"
       summon -f ./secrets_publish.yml ./secretBatchRetrievalConnector/bin/publish.sh
