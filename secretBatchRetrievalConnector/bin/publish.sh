@@ -10,7 +10,7 @@ echo "Starting Azure DevOps extension publish for version $TARGET_VERSION"
 
 response=$(curl -s -w "\n%{http_code}" --max-time 30 --retry 3 --retry-delay 2 -X POST \
   -d "grant_type=client_credentials&client_id=$AZURE_USERNAME&client_secret=$AZURE_PASSWORD&scope=499b84ac-1321-427f-aa17-267ca6975798/.default" \
-  https://login.microsoftonline.com/$AZURE_TENANT/oauth2/v2.0/token)
+  "https://login.microsoftonline.com/$AZURE_TENANT/oauth2/v2.0/token")
 
 http_code=$(echo "$response" | tail -n1)
 body=$(echo "$response" | sed '$d')
