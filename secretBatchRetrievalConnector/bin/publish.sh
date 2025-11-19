@@ -6,6 +6,19 @@ set -euo pipefail
 : "${AZURE_TENANT:?AZURE_TENANT is required}"
 : "${TARGET_VERSION:?TARGET_VERSION is required}"
 
+
+VSIX_FILE="$PWD/CyberArk.cyberark-conjur-credentials-$TARGET_VERSION.vsix"
+
+# Validate file exists and is a regular file
+if [ ! -f "$VSIX_FILE" ]; then
+  echo "ERROR: VSIX file not found or is not a file: $VSIX_FILE" >&2
+  exit 1
+fi
+
+# Get absolute path (resolves symlinks)
+VSIX_ABSOLUTE=$(cd "$(dirname "$VSIX_FILE")" && pwd)/$(basename "$VSIX_FILE")
+
+
 echo "Starting Azure DevOps extension publish for version $TARGET_VERSION"
 PAT=$(docker run --rm -i --stop-timeout=60 \
   mcr.microsoft.com/azure-cli:latest \
@@ -34,9 +47,10 @@ fi
 echo "Successfully authenticated with Azure"
 
 echo "Publishing extension..."
+echo "$VSIX_ABSOLUTE"
 docker run --rm \
   -e TARGET_VERSION="$TARGET_VERSION" \
-  -v "$PWD/CyberArk.cyberark-conjur-credentials-$TARGET_VERSION.vsix:/extension.vsix" \
+  -v "$VSIX_ABSOLUTE:/extension.vsix:ro" \
   node:lts-trixie-slim \
   sh -c 'npx --yes tfx-cli extension publish --vsix "/extension.vsix" --auth-type pat --token "$1"' -- "$PAT"
 echo "Extension published successfully"
