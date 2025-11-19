@@ -20,7 +20,7 @@ if (params.MODE == "PROMOTE") {
       ls "${assetDirectory}"
       cp "${assetDirectory}/CyberArk.cyberark-conjur-credentials-${targetVersion}.vsix" "./CyberArk.cyberark-conjur-credentials-${targetVersion}.vsix"
       
-      export TARGET_VERSION="v${targetVersion}"
+      export TARGET_VERSION="${targetVersion}"
       summon -f ./secrets_publish.yml ./secretBatchRetrievalConnector/bin/publish.sh
     """
   }
