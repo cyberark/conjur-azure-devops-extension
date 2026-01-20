@@ -7,4 +7,3 @@ services:
     hostname: conjur
     ports:
       - "443:443"
-
