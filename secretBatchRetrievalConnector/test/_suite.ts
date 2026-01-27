@@ -55,7 +55,7 @@ describe("Fetch secret", () => {
 
         const plainMaskIndex = runner.stdout.indexOf(maskPlain);
         const plainVarIndex = runner.stdout.indexOf(setVarPlain);
-        const nestedMaskIndex = runner.stdout.indexOf(maskNestedJson);
+    const nestedMaskIndex = runner.stdout.indexOf(maskNestedJson);
         const nestedVarIndex = runner.stdout.indexOf(setVarNested);
 
         assert.ok(plainVarIndex >= 0, "should expose plain secret as pipeline variable");
