@@ -8,7 +8,8 @@ WORKDIR /azure-trial/secretBatchRetrievalConnector
 RUN npm install 
 
 RUN npm update && \
-    npm i -g tfx-cli
+    npm i -g tfx-cli && \
+    npm i -g tsc 
 
 WORKDIR /azure-trial
 
