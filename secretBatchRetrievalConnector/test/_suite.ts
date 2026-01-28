@@ -54,7 +54,7 @@ describe("Fetch secret", () => {
         assert.ok(runner.stdout.indexOf(maskNestedLeaf) >= 0, "should register nested JSON values for masking");
 
         const plainMaskIndex = runner.stdout.indexOf(maskPlain);
-        const plainVarIndex = runner.stdout.indexOf(setVarPlain);
+    const plainVarIndex = runner.stdout.indexOf(setVarPlain);
     const nestedMaskIndex = runner.stdout.indexOf(maskNestedJson);
         const nestedVarIndex = runner.stdout.indexOf(setVarNested);
 
