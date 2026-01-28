@@ -10,40 +10,40 @@ const plainSecretPath = "data/secret/plain";
 const nestedSecretPath = "data/secret/json";
 
 class MockRequest extends EventEmitter {
-    write(_data: any): void { /* intentionally empty */ }
-    end(): void { /* intentionally empty */ }
+	write(_data: any): void { /* intentionally empty */ }
+	end(): void { /* intentionally empty */ }
 }
 
 const createMockHttpsModule = () => {
-    return {
-        request: (options: any, callback: (res: any) => void) => {
-            const pathValue: string = options?.path || "";
-            let body = "";
+	return {
+		request: (options: any, callback: (res: any) => void) => {
+			const pathValue: string = options?.path || "";
+			let body = "";
 
-            if (options?.method === "POST" && pathValue.includes("/authenticate")) {
-                body = "mock-token";
-            }
-            else if (options?.method === "GET" && pathValue.includes("/secrets")) {
-                const secretsPayload: Record<string, string> = {
-                    [`${account}:variable:${plainSecretPath}`]: "plain-secret-value",
-                    [`${account}:variable:${nestedSecretPath}`]: JSON.stringify({ nested: "nested-secret-value" })
-                };
-                body = JSON.stringify(secretsPayload);
-            }
+			if (options?.method === "POST" && pathValue.includes("/authenticate")) {
+				body = "mock-token";
+			}
+			else if (options?.method === "GET" && pathValue.includes("/secrets")) {
+				const secretsPayload: Record<string, string> = {
+					[`${account}:variable:${plainSecretPath}`]: "plain-secret-value",
+					[`${account}:variable:${nestedSecretPath}`]: JSON.stringify({ nested: "nested-secret-value" })
+				};
+				body = JSON.stringify(secretsPayload);
+			}
 
-            const res = new EventEmitter() as any;
-            res.statusCode = 200;
-            if (callback) {
-                callback(res);
-            }
-            process.nextTick(() => {
-                res.emit("data", Buffer.from(body));
-                res.emit("end");
-            });
+			const res = new EventEmitter() as any;
+			res.statusCode = 200;
+			if (callback) {
+				callback(res);
+			}
+			process.nextTick(() => {
+				res.emit("data", Buffer.from(body));
+				res.emit("end");
+			});
 
-            return new MockRequest();
-        }
-    };
+			return new MockRequest();
+		}
+	};
 };
 
 let tmr: tmrm.TaskMockRunner = new tmrm.TaskMockRunner(taskPath);
