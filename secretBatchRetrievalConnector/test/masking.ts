@@ -1,5 +1,5 @@
-import tmrm = require("azure-pipelines-task-lib/mock-run");
-import path = require("path");
+import { TaskMockRunner as tmrm} from "azure-pipelines-task-lib/mock-run";
+import * as path from "path";
 import { EventEmitter } from "events";
 
 const taskPath = path.join(__dirname, "..", "index.js");
@@ -10,12 +10,14 @@ const plainSecretPath = "data/secret/plain";
 const nestedSecretPath = "data/secret/json";
 
 class MockRequest extends EventEmitter {
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
 	write(_data: any): void { /* intentionally empty */ }
 	end(): void { /* intentionally empty */ }
 }
 
 const createMockHttpsModule = () => {
 	return {
+		// eslint-disable-next-line @typescript-eslint/no-unused-vars
 		request: (options: any, callback: (res: any) => void) => {
 			const pathValue: string = options?.path || "";
 			let body = "";
