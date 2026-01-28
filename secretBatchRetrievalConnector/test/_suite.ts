@@ -42,7 +42,7 @@ describe("Fetch secret", () => {
         const runner: MockTestRunner = new MockTestRunner(testPath);
         await runner.runAsync();
 
-        const maskPlain = "##vso[task.setsecret]plain-secret-value";
+    const maskPlain = "##vso[task.setsecret]plain-secret-value";
         const maskNestedJson = "##vso[task.setsecret]{\"nested\":\"nested-secret-value\"}";
         const maskNestedLeaf = "##vso[task.setsecret]nested-secret-value";
         const setVarPlain = "##vso[task.setvariable variable=PLAIN_SECRET;";
