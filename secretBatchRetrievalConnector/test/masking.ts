@@ -1,4 +1,4 @@
-import { TaskMockRunner as tmrm} from "azure-pipelines-task-lib/mock-run";
+import { TaskMockRunner} from "azure-pipelines-task-lib/mock-run";
 import * as path from "path";
 import { EventEmitter } from "events";
 
@@ -48,7 +48,7 @@ const createMockHttpsModule = () => {
 	};
 };
 
-let tmr: tmrm.TaskMockRunner = new tmrm.TaskMockRunner(taskPath);
+let tmr: TaskMockRunner = new TaskMockRunner(taskPath);
 tmr.registerMock("https", createMockHttpsModule());
 
 tmr.setInput(endpointId, endpointId);
