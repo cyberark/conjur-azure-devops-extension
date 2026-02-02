@@ -4,10 +4,26 @@ WORKDIR /secretBatchRetrieval
 
 COPY package*.json ./
 
-RUN npm install && \
-    npm install -g concurrently && \
-    npm install -g mocha 
+# Install npm packages, using secret npmrc if provided, else use default npmrc repositories
+RUN --mount=type=secret,id=npmrc \
+    set -e ; \
+    if [ -f /run/secrets/npmrc ]; then \
+      echo "Installing npm packages from /run/secrets/npmrc" ; \
+      > ~/.npmrc ; \
+      rm -f package-lock.json ; \
+      if [ -f /usr/share/nodejs/npm/npmrc  ]; then echo "registry=http://localhost" > /usr/share/nodejs/npm/npmrc; fi ; \
+      npm config set registry "http://localhost" ; \
+      npm install --userconfig /run/secrets/npmrc --no-registry-fallback ; \
+      npm install -d -g tfx-cli mocha concurrently typescript-coverage-report azure-pipelines-task-lib --userconfig /run/secrets/npmrc ; \
+      rm -fv package-lock.json ; \
+    else \
+      echo "Installing npm packages" ; \
+      rm -f package-lock.json ; \
+      npm install ; \
+      npm install -d -g tfx-cli mocha concurrently typescript-coverage-report azure-pipelines-task-lib ; \
+      rm -f package-lock.json ; \
+    fi
 
 COPY . ./
 
-CMD ["concurrently","npm run test", "npm run ts-coverage"]
+CMD ["sh", "-c", "npm run test && npm run ts-coverage"]

@@ -11,7 +11,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "azure-devops-node-api": "^12.0.0",
+    "azure-devops-node-api": "^15.0.0",
     "azure-pipelines-task-lib": "^4.2.0",
     "https-proxy-agent": "5.0.0",
     "node-fetch": "^2.7.0",
@@ -22,6 +22,8 @@
     "@types/node": "^18.19.80",
     "@types/node-fetch": "^2.6.12",
     "@types/q": "^1.5.5",
+    "concurrently": "^7.0.0",
+    "mocha": "^10.0.0",
     "typescript-coverage-report": "^0.8.0"
   }
 }

@@ -25,3 +25,13 @@
 - !grant
   role: !group secrets-users
   member: !layer authorized
+
+- !host
+  id: ado-test-host
+  annotations:
+    authn/api-key: true
+
+- !permit
+  role: !host ado-test-host
+  privileges: [read, execute]
+  resource: *secrets

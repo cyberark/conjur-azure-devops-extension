@@ -83,8 +83,34 @@ pipeline {
     stage('Build') {
       steps {
         script {
-          INFRAPOOL_EXECUTORV2_AGENT_0.agentSh './secretBatchRetrievalConnector/bin/build'
-          INFRAPOOL_EXECUTORV2_AGENT_0.agentArchiveArtifacts artifacts: "*.vsix", fingerprint: true
+          sourceServer = "cyberark.jfrog.io"
+          sourceRegistry = "${sourceServer}/artifactory/api/npm/conjur-npm-virtual"
+          sourceDockerRegistry = "${sourceServer}"
+
+          // For non-main branches
+          artifactoryCreds = artifactoryManagement.getCredentials("reader", "cloud")
+
+          // For main branch
+          // artifactoryCreds = artifactoryManagement.getCredentials("prodDeployer", "cloud")
+
+          withCredentials(artifactoryCreds) {
+            // Write credentials to local tmp files
+            def userpass = "${ARTIFACTORY_USERNAME}:${ARTIFACTORY_PASSWORD}"
+            def auth = userpass.bytes.encodeBase64().toString()
+            npmrcContent = """registry=https://${sourceRegistry}
+            //${sourceRegistry}/:_auth=${auth}
+            always-auth=true
+            """
+            writeFile file: '/tmp/npmrc', text: npmrcContent
+
+            // Copy credential files to agent
+            INFRAPOOL_EXECUTORV2_AGENT_0.agentPut from: '/tmp/npmrc', to: '/tmp/npmrc'
+
+            // Building extension with infrapool agent
+            INFRAPOOL_EXECUTORV2_AGENT_0.agentSh './secretBatchRetrievalConnector/bin/build'
+            INFRAPOOL_EXECUTORV2_AGENT_0.agentArchiveArtifacts artifacts: "*.vsix", fingerprint: true
+
+          }
         }
       }
     }
@@ -105,13 +131,65 @@ pipeline {
       }
     }
 
-    stage('Run Tests (cloud)') {
-      steps {
-        script {
-          INFRAPOOL_EXECUTORV2_AGENT_0.agentSh 'summon ./secretBatchRetrievalConnector/bin/test cloud'
+    stage('Run Conjur Cloud tests') {
+      stages {
+        stage('Create a Tenant') {
+          steps {
+            script {
+              TENANT = getConjurCloudTenant()
+            }
+          }
+        }
+        stage('Authenticate') {
+          steps {
+            script {
+              def id_token = getConjurCloudTenant.tokens(
+                infrapool: INFRAPOOL_EXECUTORV2_AGENT_0,
+                identity_url: "${TENANT.identity_information.idaptive_tenant_fqdn}",
+                username: "${TENANT.login_name}"
+              )
+
+              def conj_token = getConjurCloudTenant.tokens(
+                infrapool: INFRAPOOL_EXECUTORV2_AGENT_0,
+                conjur_url: "${TENANT.conjur_cloud_url}",
+                identity_token: "${id_token}"
+              )
+
+              env.conj_token = conj_token
+            }
+          }
+        }
+        stage('Run tests against Tenant') {
+          environment {
+            INFRAPOOL_CONJUR_APPLIANCE_URL="${TENANT.conjur_cloud_url}"
+            INFRAPOOL_CONJUR_AUTHN_LOGIN="${TENANT.login_name}"
+            INFRAPOOL_CONJUR_AUTHN_TOKEN="${env.conj_token}"
+          }
+          steps {
+            script {
+              INFRAPOOL_EXECUTORV2_AGENT_0.agentSh "./secretBatchRetrievalConnector/bin/test cloud"
+            }
+          }
+        }
+      }
+
+      post {
+        always {
+          script {
+            deleteConjurCloudTenant("${TENANT.id}")
+          }
         }
       }
     }
+
+    stage('Cleanup') {
+      steps {
+        script {
+          INFRAPOOL_EXECUTORV2_AGENT_0.agentSh 'rm -rf /tmp/npmrc'
+        }
+      }
+    }
+
 
     stage('Release') {
       when {

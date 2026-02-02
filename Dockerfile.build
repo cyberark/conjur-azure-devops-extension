@@ -1,14 +1,32 @@
 FROM node:18-alpine
-
 WORKDIR /azure-trial
 COPY . .
 
 WORKDIR /azure-trial/secretBatchRetrievalConnector
 
-RUN npm install 
+# Install npm on Alpine
+RUN apk update && \
+    apk add --no-cache npm
 
-RUN npm update && \
-    npm i -g tfx-cli
+# Install npm packages, using secret npmrc if provided, else use default npmrc repositories
+RUN --mount=type=secret,id=npmrc \
+    set -e ; \
+    if [ -f /run/secrets/npmrc ]; then \
+      echo "Installing npm packages from /run/secrets/npmrc" ; \
+      > ~/.npmrc ; \
+      if [ -f /usr/share/nodejs/npm/npmrc  ]; then echo "registry=http://localhost" > /usr/share/nodejs/npm/npmrc; fi ; \
+      npm config set registry "http://localhost" ; \
+      npm install -d -g --userconfig /run/secrets/npmrc ; \
+      npm install -d -g tfx-cli --userconfig /run/secrets/npmrc ; \
+      npm update --userconfig /run/secrets/npmrc ; \
+      rm -fv package-lock.json ; \
+    else \
+      echo "Installing npm packages" ; \
+      npm install -d -g ; \
+      npm install -d -g tfx-cli ; \
+      npm update; \
+      rm -f package-lock.json ; \
+    fi
 
 WORKDIR /azure-trial
 

@@ -7,4 +7,10 @@ services:
     hostname: conjur
     ports:
       - "443:443"
+    networks:
+      - ado-test-network
 
+networks:
+  ado-test-network:
+    name: ado-test-network
+    external: true

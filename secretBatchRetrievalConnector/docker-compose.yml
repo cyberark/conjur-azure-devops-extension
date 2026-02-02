@@ -1,22 +1,14 @@
 services:
   client:
-    image: cyberark/conjur-cli:5
+    image: cyberark/conjur-cli:9
     entrypoint: sleep
     command: infinity
-    environment:
-      CONJUR_APPLIANCE_URL:
-      CONJUR_ACCOUNT:
-      CONJUR_AUTHN_LOGIN:
-      CONJUR_AUTHN_API_KEY:
-      CONJUR_SSL_CERTIFICATE:
     volumes:
       - $PWD/secretBatchRetrievalConnector/test:/test
-
+    networks:
+      - ado-test-network
   ado-extension:
     image: ado-extension:${BUILD_NUMBER:-tester}
-    build: 
-      context: .
-      dockerfile: Dockerfile.test
     pull_policy: build
     environment:
       CONJUR_APPLIANCE_URL:
@@ -24,4 +16,9 @@ services:
       CONJUR_AUTHN_LOGIN:
       CONJUR_AUTHN_API_KEY:
       CONJUR_SSL_CERTIFICATE:     
-
+    networks:
+      - ado-test-network
+networks:
+  ado-test-network:
+    name: ado-test-network
+    external: true
