@@ -17,7 +17,7 @@ function finish() {
   "oss" | "enterprise")
   if [[ -z "$KEEP_CONTAINERS" ]]; then
     echo "> Terminating local Conjur environment"
-    dockerCompose down -v
+    dockerCompose down -v --remove-orphans
   else
     echo "> KEEP_CONTAINERS is set, not terminating local Conjur environment"
   fi
@@ -27,9 +27,9 @@ trap finish EXIT
 
 function main() {
   checkTarget
+  loadUtils
   case "$TARGET" in
   "oss" | "enterprise")
-    loadUtils
     launchConjur
     configureConjur
     ;;
@@ -48,6 +48,7 @@ function checkTarget() {
     export CONJUR_WAIT_COMMAND="/opt/conjur/evoke/bin/wait_for_conjur"
     ;;
   "cloud")
+    export DOCKER_COMPOSE_ARGS="-f secretBatchRetrievalConnector/docker-compose.yml"
     ;;
   *)
     echo "> '$TARGET' is not a supported target"
@@ -144,8 +145,19 @@ function runTestCase() {
     export TARGET="$TARGET"
     ;;
   esac
-   docker compose -f secretBatchRetrievalConnector/docker-compose.yml build ado-extension
-   docker compose -f secretBatchRetrievalConnector/docker-compose.yml run ado-extension
+
+  echo ">> Running docker build with secret and docker compose run"
+  export DOCKER_BUILDKIT=1
+  export DEBUG=1 
+  docker build --secret id=npmrc,src=/tmp/npmrc \
+    -f secretBatchRetrievalConnector/Dockerfile.test \
+    -t ado-extension:${BUILD_NUMBER:-tester} \
+    --progress=plain \
+    secretBatchRetrievalConnector/
+  echo ">> OSS Test Script:  Docker image built"  
+  echo ">> OSS Test Script:  Running dockerCompose run ado-extension with --rm"
+  dockerCompose run --rm ado-extension
 }
 
 main
+

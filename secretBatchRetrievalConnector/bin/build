@@ -30,11 +30,19 @@ retrieve_cyberark_ca_cert() {
 }
 
 build_and_package_vsxi() {
-  docker build -f Dockerfile.build -t node-docker .
+  echo "> build_and_package_vsxi: Starting"
+
+  export DOCKER_BUILDKIT=1
+  docker build \
+  --no-cache \
+  --progress=plain \
+  --secret id=npmrc,src=/tmp/npmrc \
+  -f Dockerfile.build \
+  -t node-docker \
+  .  
 
   REPO="$(git rev-parse --show-toplevel)"
   export COLLECTION_VERSION="$(cat "$REPO/VERSION" | cut -d'-' -f1)"
-
 
   echo "> Building and packaging vsxi with version: $COLLECTION_VERSION"
   docker run --rm --volume "$PWD"/:/azure-trial -e COLLECTION_VERSION=$COLLECTION_VERSION node-docker
