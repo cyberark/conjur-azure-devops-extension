@@ -16,4 +16,4 @@ RUN --mount=type=secret,id=npmrc \
 
 COPY . ./
 
-CMD ["sh", "-c", "npm run test & npm run ts-coverage"]
+CMD ["sh", "-c", "npm run test && npm run ts-coverage"]
