@@ -146,14 +146,26 @@ function runTestCase() {
     ;;
   esac
 
-  echo ">> Running docker build with secret and docker compose run"
-  export DOCKER_BUILDKIT=1
-  export DEBUG=1 
-  docker build --secret id=npmrc,src=/tmp/npmrc \
-    -f secretBatchRetrievalConnector/Dockerfile.test \
-    -t ado-extension:${BUILD_NUMBER:-tester} \
-    --progress=plain \
-    secretBatchRetrievalConnector/
+  if [ -f /tmp/npmrc ]; then
+    echo ">> Running docker build with secret and docker compose run"
+    export DOCKER_BUILDKIT=1
+    export DEBUG=1 
+    docker build --secret id=npmrc,src=/tmp/npmrc \
+      -f secretBatchRetrievalConnector/Dockerfile.test \
+      -t ado-extension:${BUILD_NUMBER:-tester} \
+      --progress=plain \
+      secretBatchRetrievalConnector/
+  else
+    echo ">> Running docker build"
+    export DOCKER_BUILDKIT=1
+    export DEBUG=1 
+    docker build \
+      -f secretBatchRetrievalConnector/Dockerfile.test \
+      -t ado-extension:${BUILD_NUMBER:-tester} \
+      --progress=plain \
+      secretBatchRetrievalConnector/
+  fi
+
   echo ">> OSS Test Script:  Docker image built"  
   echo ">> OSS Test Script:  Running dockerCompose run ado-extension with --rm"
   dockerCompose run --rm ado-extension

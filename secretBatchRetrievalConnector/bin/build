@@ -32,14 +32,30 @@ retrieve_cyberark_ca_cert() {
 build_and_package_vsxi() {
   echo "> build_and_package_vsxi: Starting"
 
-  export DOCKER_BUILDKIT=1
-  docker build \
-  --no-cache \
-  --progress=plain \
-  --secret id=npmrc,src=/tmp/npmrc \
-  -f Dockerfile.build \
-  -t node-docker \
-  .  
+  # This section checks for the presense of a secret npmrc file created by the Jenkinsfile.
+  # If it exists, it uses it to build the docker image with the secret npmrc fir internal
+  # npm installs. If it doesn't exist, it builds the docker image without the secret npmrc 
+  # for OSS builds.
+  if [ -f /tmp/npmrc ]; then
+    echo "> build_and_package_vsxi: /tmp/npmrc file found, building with secret npmrc"
+    export DOCKER_BUILDKIT=1
+    docker build \
+    --no-cache \
+    --progress=plain \
+    --secret id=npmrc,src=/tmp/npmrc \
+    -f Dockerfile.build \
+    -t node-docker \
+    .  
+  else
+    echo "> build_and_package_vsxi"
+    export DOCKER_BUILDKIT=1
+    docker build \
+    --no-cache \
+    --progress=plain \
+    -f Dockerfile.build \
+    -t node-docker \
+    .  
+  fi
 
   REPO="$(git rev-parse --show-toplevel)"
   export COLLECTION_VERSION="$(cat "$REPO/VERSION" | cut -d'-' -f1)"
