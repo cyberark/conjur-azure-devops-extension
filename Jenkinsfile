@@ -83,8 +83,34 @@ pipeline {
     stage('Build') {
       steps {
         script {
-          INFRAPOOL_EXECUTORV2_AGENT_0.agentSh './secretBatchRetrievalConnector/bin/build'
-          INFRAPOOL_EXECUTORV2_AGENT_0.agentArchiveArtifacts artifacts: "*.vsix", fingerprint: true
+          sourceServer = "cyberark.jfrog.io"
+          sourceRegistry = "${sourceServer}/artifactory/api/npm/conjur-npm-virtual"
+          sourceDockerRegistry = "${sourceServer}"
+
+          // For non-main branches
+          artifactoryCreds = artifactoryManagement.getCredentials("reader", "cloud")
+
+          // For main branch
+          // artifactoryCreds = artifactoryManagement.getCredentials("prodDeployer", "cloud")
+
+          withCredentials(artifactoryCreds) {
+            // Write credentials to local tmp files
+            def userpass = "${ARTIFACTORY_USERNAME}:${ARTIFACTORY_PASSWORD}"
+            def auth = userpass.bytes.encodeBase64().toString()
+            npmrcContent = """registry=https://${sourceRegistry}
+            //${sourceRegistry}/:_auth=${auth}
+            always-auth=true
+            """
+            writeFile file: '/tmp/npmrc', text: npmrcContent
+
+            // Copy credential files to agent
+            INFRAPOOL_EXECUTORV2_AGENT_0.agentPut from: '/tmp/npmrc', to: '/tmp/npmrc'
+
+            // Building extension with infrapool agent
+            INFRAPOOL_EXECUTORV2_AGENT_0.agentSh './secretBatchRetrievalConnector/bin/build'
+            INFRAPOOL_EXECUTORV2_AGENT_0.agentArchiveArtifacts artifacts: "*.vsix", fingerprint: true
+
+          }
         }
       }
     }
@@ -112,6 +138,15 @@ pipeline {
         }
       }
     }
+
+    stage('Cleanup') {
+      steps {
+        script {
+          INFRAPOOL_EXECUTORV2_AGENT_0.agentSh 'rm -rf /tmp/npmrc'
+        }
+      }
+    }
+
 
     stage('Release') {
       when {

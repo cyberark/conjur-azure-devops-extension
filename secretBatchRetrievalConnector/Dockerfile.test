@@ -4,10 +4,16 @@ WORKDIR /secretBatchRetrieval
 
 COPY package*.json ./
 
-RUN npm install && \
-    npm install -g concurrently && \
-    npm install -g mocha 
+# Install needed NPM packages from CyberArk Artifactory using secret npmrc,
+# using npm configs to break npm from installing from sources other than 
+# specified CyberArk Artifactory in /tmp/npmrc.
+RUN --mount=type=secret,id=npmrc \
+    set -e ; \
+    rm -f package-lock.json ; \
+    npm install --userconfig /run/secrets/npmrc --loglevel verbose --no-registry-fallback ; \
+    npm install -d -g tfx-cli mocha concurrently typescript-coverage-report azure-pipelines-task-lib --loglevel verbose --userconfig /run/secrets/npmrc ; \
+    rm -f package-lock.json ;
 
 COPY . ./
 
-CMD ["concurrently","npm run test", "npm run ts-coverage"]
+CMD ["sh", "-c", "npm run test & npm run ts-coverage"]

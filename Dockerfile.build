@@ -1,15 +1,27 @@
 FROM node:18-alpine
-
 WORKDIR /azure-trial
 COPY . .
 
 WORKDIR /azure-trial/secretBatchRetrievalConnector
 
-RUN npm install 
+# Install npm on Alpine
+RUN apk update && \
+    apk add --no-cache npm
 
-RUN npm update && \
-    npm i -g tfx-cli && \
-    npm i -g tsc 
+# Set npm configs (~/.npmrc & /usr/share/nodejs/npm/npmrc) to use http://localhost, 
+#  in order to break npm from installing from sources other than specified CyberArk Artifactory
+#  using secret npmrc, then install specified npm packages globally using secret npmrc
+RUN --mount=type=secret,id=npmrc \
+    set -e ; \
+    > ~/.npmrc ; \
+    if [ -f /usr/share/nodejs/npm/npmrc  ]; then echo "registry=http://localhost" > /usr/share/nodejs/npm/npmrc; fi ; \
+    npm config set registry "http://localhost" ; \
+    rm -fv package-lock.json ; \
+    npm install -d -g --loglevel verbose --userconfig /run/secrets/npmrc ; \
+    npm install -d -g tfx-cli --loglevel verbose --userconfig /run/secrets/npmrc ; \
+    npm install -d -g tsc --loglevel verbose --userconfig /run/secrets/npmrc ; \
+    npm update --loglevel verbose --userconfig /run/secrets/npmrc ; \
+    rm -f package-lock.json ;
 
 WORKDIR /azure-trial
 
