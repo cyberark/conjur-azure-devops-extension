@@ -190,15 +190,6 @@ pipeline {
       }
     }
 
-    stage('Cleanup') {
-      steps {
-        script {
-          INFRAPOOL_EXECUTORV2_AGENT_0.agentSh 'rm -rf /tmp/npmrc'
-        }
-      }
-    }
-
-
     stage('Release') {
       when {
         expression {
