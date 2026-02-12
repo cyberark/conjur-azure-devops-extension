@@ -205,7 +205,10 @@ function sendHttpRequestJWT(hostname: string, endpoint: string, accessToken: str
     const proxyAgent = tl.getVariable('Agent.proxyUrl') ? new HttpsProxyAgent(getProxyUrl()) : null;
 
     const options = getHttpOptions(hostname, endpoint, 'POST', dataLength, '', proxyAgent);
-    options.headers["Content-Type"] = "application/x-www-form-urlencoded";
+    options.headers = {
+        ...options.headers,
+        "content-type": "application/x-www-form-urlencoded"
+    };
 
     if (certContent && certContent != "undefined" && certContent != undefined) {
         try {
@@ -253,6 +256,7 @@ function authenticate(hostname: string, account: string, username: string, apiKe
             return sendHttpRequestJWT(hname, endpoint, accesstoken, certContent);
         default:
             tl.setResult(tl.TaskResult.Failed, `Invalid authentication type '${type}'. Valid types are 'apiKey'`)
+            return Promise.reject(new Error(`Invalid authentication type '${type}'. Valid types are 'apiKey'`));
     }
 }
 
@@ -310,7 +314,7 @@ async function fetchSecretsIndividually(hostname: string, account: string, token
                 // Not valid JSON, proceed with raw value
             }
             results[secretPath] = data.toString();
-        } catch (err : any) {
+        } catch (err: any) {
             tl.setResult(tl.TaskResult.Failed, err.message);
             throw err;
         }
@@ -361,7 +365,7 @@ function batchSecretRetrieval(hostname: string, account: string, token: string, 
                 const secretValues = await fetchSecretsWithFallback(hostname, account, token, secretsPath, secret, certContent);
                 setAzureSecrets(secretValues, secret, debug_mode);
                 token = "";
-            } catch (err : any) {
+            } catch (err: any) {
                 tl.setResult(tl.TaskResult.Failed, err.message);
             }
         } else {
@@ -428,7 +432,7 @@ async function run() {
             if (certContent && certContent != "undefined" && certContent != undefined) {
                 const validCertContent = await getValidCertificate(certContent);
             }
-        } catch (err : any) {
+        } catch (err: any) {
             tl.setResult(tl.TaskResult.Failed, err.message);
         }
 
