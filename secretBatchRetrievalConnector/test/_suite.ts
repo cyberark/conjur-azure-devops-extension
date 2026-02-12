@@ -41,6 +41,8 @@ describe("Fetch secret", () => {
         const testPath = path.join(__dirname, "masking.js");
         const runner: MockTestRunner = new MockTestRunner(testPath);
         await runner.runAsync();
+        console.log(runner.stdout);
+        console.log("printv:: ", runner.errorIssues);
 
         const maskPlain = "##vso[task.setsecret]plain-secret-value";
         const maskNestedJson = "##vso[task.setsecret]{\"nested\":\"nested-secret-value\"}";
