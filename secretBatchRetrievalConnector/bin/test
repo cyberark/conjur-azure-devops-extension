@@ -4,15 +4,9 @@ set -exo pipefail
 TARGET="${1:-oss}"  # can also be set to 'enterprise'
 
 export CONJUR_DATA_KEY='iFra75qdvsLENSV+qXYFMkv7KJS3t+82Po4mmjZLxZc='
+export CONJUR_ACCOUNT="conjur"
 
-CONJUR_ACCOUNT='myaccount'
-CONJUR_AUTHN_PASSWORD='SEcret12!!!!'
-
-# These variables are set after configuring conjur
-api_key=""
-ssl_cert=""
-
-function finish() {
+finish() {
   case "$TARGET" in
   "oss" | "enterprise")
   if [[ -z "$KEEP_CONTAINERS" ]]; then
@@ -25,31 +19,37 @@ function finish() {
 }
 trap finish EXIT
 
-function main() {
+main() {
   checkTarget
   loadUtils
+  make_network $DOCKER_NETWORK
   case "$TARGET" in
   "oss" | "enterprise")
+    CONJUR_AUTHN_PASSWORD='SEcret12!!!!'
     launchConjur
-    configureConjur
     ;;
   esac
+
+  configureConjur
   runTestCase
 }
 
-function checkTarget() {
+checkTarget() {
   case "$TARGET" in
   "oss")
     export DOCKER_COMPOSE_ARGS="-f secretBatchRetrievalConnector/docker-compose.oss.yml -f secretBatchRetrievalConnector/docker-compose.yml"
     export CONJUR_WAIT_COMMAND="conjurctl wait"
+    export DOCKER_NETWORK='ado-test-network'
     ;;
   "enterprise")
     export DOCKER_COMPOSE_ARGS="-f secretBatchRetrievalConnector/docker-compose.enterprise.yml -f secretBatchRetrievalConnector/docker-compose.yml"
     export CONJUR_WAIT_COMMAND="/opt/conjur/evoke/bin/wait_for_conjur"
+    export DOCKER_NETWORK='ado-test-network'
     ;;
   "cloud")
     export DOCKER_COMPOSE_ARGS="-f secretBatchRetrievalConnector/docker-compose.yml"
-    ;;
+    export DOCKER_NETWORK='ado-test-network'
+    ;;  
   *)
     echo "> '$TARGET' is not a supported target"
     exit 1
@@ -57,13 +57,35 @@ function checkTarget() {
   esac
 }
 
-function loadUtils() {
+loadUtils() {
   cwd="$(dirname "$0")"
   # shellcheck source=utils.sh
   . "$cwd/utils.sh"
 }
 
-function launchConjur() {
+
+url_encode() {
+  printf '%s' "$1" | jq -sRr @uri
+}
+
+set_conjur_cloud_variable() {
+  local variable_name="$1"
+  local data="$2"
+  local encoded_variable_name
+  encoded_variable_name=$(url_encode "$variable_name")
+  curl -w "%{http_code}" -H "Authorization: Token token=\"$INFRAPOOL_CONJUR_AUTHN_TOKEN\"" \
+       -X POST --data-urlencode "${data}" "${CONJUR_APPLIANCE_URL}/secrets/conjur/variable/${encoded_variable_name}"
+}
+
+rotate_conjur_cloud_host_key() {
+  local host_name="$1"
+  local encoded_host_name
+  encoded_host_name=$(url_encode "$host_name")
+  curl -s -H "Authorization: Token token=\"$INFRAPOOL_CONJUR_AUTHN_TOKEN\"" \
+       -X PUT "${INFRAPOOL_CONJUR_APPLIANCE_URL}/api/authn/${CONJUR_ACCOUNT}/api_key?role=host:${encoded_host_name}"
+}
+
+launchConjur() {
   echo "> Launching local Conjur environment"
 
   echo ">> Pulling images (this may take a long time)"
@@ -89,19 +111,21 @@ function launchConjur() {
   conjurExec $CONJUR_WAIT_COMMAND
 }
 
-function configureConjur() {
-  echo "> Configuring local Conjur environment"
-  echo "> path :: $(pwd)"
+configureThroughCli() {
+  # OSS or Enterprise - use CLI
   export CONJUR_APPLIANCE_URL=https://conjur-server
-  export CONJUR_ACCOUNT="$CONJUR_ACCOUNT"
   export CONJUR_AUTHN_LOGIN="admin"
   export TARGET="$TARGET"
 
   if [[ "$TARGET" == "enterprise" ]]; then
     ssl_cert=$(conjurExec cat /opt/conjur/etc/ssl/conjur.pem)
-  else
+  elif [[ "$TARGET" == "oss" ]]; then
     ssl_cert=$(cat "secretBatchRetrievalConnector/test/https_config/ca.crt")
+  else
+    echo ">> No SSL certificate configured for target '$TARGET'"
+    exit 1
   fi
+
   export CONJUR_SSL_CERTIFICATE="$ssl_cert"
 
   if [[ "$TARGET" == "oss" ]]; then
@@ -114,46 +138,97 @@ function configureConjur() {
   echo ">> Starting CLI"
   dockerCompose up -d client
 
+  if [[ "$TARGET" == "oss" ]]; then
+    echo ">> Logging in CLI to the server"
+    clientExec conjur init oss -u "$CONJUR_APPLIANCE_URL" -a "$CONJUR_ACCOUNT" --force --self-signed
+    clientExec conjur login -i admin -p "$CONJUR_AUTHN_API_KEY"
+  fi
+
   if [[ "$TARGET" == "enterprise" ]]; then
     echo ">> Logging in CLI to the server"
-    clientExec conjur authn login -u admin -p "$CONJUR_AUTHN_PASSWORD"
+    clientExec conjur init self-hosted -u "$CONJUR_APPLIANCE_URL" -a "$CONJUR_ACCOUNT" --force --self-signed
+    clientExec conjur login -i admin -p "$CONJUR_AUTHN_PASSWORD"
     api_key=$(clientExec conjur user rotate_api_key)
     echo "$api_key" > "secretBatchRetrievalConnector/test/apikey.txt"
     export CONJUR_AUTHN_API_KEY="$api_key"
   fi
 
   echo ">> Applying policies"
-
   # Policy files are mounted in docker-compose
-  clientExec conjur policy load --replace root /test/policy.root.yml
-  clientExec conjur policy load azure-example /test/policy.example.yml
+  clientExec conjur policy replace -b root -f /test/policy.root.yml
+  clientExec conjur policy load -b azure-example -f /test/policy.example.yml
   clientExec conjur list
-  clientExec conjur variable values add azure-example/dbpass SECRETXcLhn23MJcimV
-  clientExec conjur variable values add azure-example/database/username azure_user
-  clientExec conjur variable values add azure-example/user-name azure_test_user
+  clientExec conjur variable set -i azure-example/dbpass -v SECRETXcLhn23MJcimV
+  clientExec conjur variable set -i azure-example/database/username -v azure_user
+  clientExec conjur variable set -i azure-example/user-name -v azure_test_user
+  api_key=$(clientExec conjur host rotate-api-key --id azure-example/ado-test-host)
+  echo "$api_key" > "secretBatchRetrievalConnector/test/apikey.txt"
+  export CONJUR_AUTHN_LOGIN="host/azure-example/ado-test-host"
+  export CONJUR_AUTHN_API_KEY="$api_key"
 }
 
-function runTestCase() {
-  case "$TARGET" in
-  "cloud")    
-    export CONJUR_ACCOUNT="$CONJUR_CLOUD_ACCOUNT"
-    export CONJUR_APPLIANCE_URL="$CONJUR_APPLIANCE_URL"
-    echo "$CONJUR_API_KEY" > "secretBatchRetrievalConnector/test/apikey.txt" 
-    export CONJUR_AUTHN_LOGIN="host/$HOST_ID"
-    ssl_cert=$(cat "secretBatchRetrievalConnector/test/https_config/fullchain.pem")
-    export CONJUR_SSL_CERTIFICATE="$ssl_cert"
-    export TARGET="$TARGET"
-    ;;
-  esac
+configureThroughAPI() {
+  # Cloud tenant - use REST API directly
+  export CONJUR_APPLIANCE_URL="$INFRAPOOL_CONJUR_APPLIANCE_URL/api"
+  export CONJUR_AUTHN_LOGIN="host/data/azure-example/ado-test-host"
+  export TARGET="$TARGET"
 
-  echo ">> Running docker build with secret and docker compose run"
-  export DOCKER_BUILDKIT=1
-  export DEBUG=1 
-  docker build --secret id=npmrc,src=/tmp/npmrc \
-    -f secretBatchRetrievalConnector/Dockerfile.test \
-    -t ado-extension:${BUILD_NUMBER:-tester} \
-    --progress=plain \
-    secretBatchRetrievalConnector/
+  echo ">> Applying policies via REST API"
+  # Load root policy
+  curl -H "Authorization: Token token=\"$INFRAPOOL_CONJUR_AUTHN_TOKEN\"" \
+        -X POST -d "$(cat secretBatchRetrievalConnector/test/policy.root.yml)" \
+        "${CONJUR_APPLIANCE_URL}/policies/conjur/policy/data"
+  
+  # Load azure-example policy
+  curl -H "Authorization: Token token=\"$INFRAPOOL_CONJUR_AUTHN_TOKEN\"" \
+        -X POST -d "$(cat secretBatchRetrievalConnector/test/policy.example.yml)" \
+        "${CONJUR_APPLIANCE_URL}/policies/conjur/policy/data/azure-example"
+  
+  echo ">> Setting variables via REST API"
+  # Set variables
+  set_conjur_cloud_variable "data/azure-example/dbpass" "SEcretXcLhn23MJcimV"
+  set_conjur_cloud_variable "data/azure-example/database/username" "azure_user"
+  set_conjur_cloud_variable "data/azure-example/user-name" "azure_test_user"
+  
+  echo ">> Rotating host API key"
+  # Rotate host API key
+  api_key=$(rotate_conjur_cloud_host_key "data/azure-example/ado-test-host")
+  echo "$api_key" > "secretBatchRetrievalConnector/test/apikey.txt"
+  export CONJUR_AUTHN_API_KEY="$api_key"
+}
+
+configureConjur() {
+  echo "> Configuring local Conjur environment"
+  echo "> path :: $(pwd)"
+  
+  if [[ "$TARGET" == "cloud" ]]; then
+    configureThroughAPI
+  else
+    configureThroughCli
+  fi
+}
+
+runTestCase() {
+  if [ -f /tmp/npmrc ]; then
+    echo ">> Running docker build with secret and docker compose run"
+    export DOCKER_BUILDKIT=1
+    export DEBUG=1 
+    docker build --secret id=npmrc,src=/tmp/npmrc \
+      -f secretBatchRetrievalConnector/Dockerfile.test \
+      -t ado-extension:${BUILD_NUMBER:-tester} \
+      --progress=plain \
+      secretBatchRetrievalConnector/
+  else
+    echo ">> Running docker build"
+    export DOCKER_BUILDKIT=1
+    export DEBUG=1 
+    docker build \
+      -f secretBatchRetrievalConnector/Dockerfile.test \
+      -t ado-extension:${BUILD_NUMBER:-tester} \
+      --progress=plain \
+      secretBatchRetrievalConnector/
+  fi
+
   echo ">> OSS Test Script:  Docker image built"  
   echo ">> OSS Test Script:  Running dockerCompose run ado-extension with --rm"
   dockerCompose run --rm ado-extension

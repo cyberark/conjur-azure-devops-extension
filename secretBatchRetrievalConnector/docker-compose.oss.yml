@@ -3,7 +3,9 @@ services:
     image: postgres:15
     environment:
       POSTGRES_HOST_AUTH_METHOD: trust
-
+    networks:
+      - ado-test-network
+  
   conjur:
     image: cyberark/conjur:edge
     command: server
@@ -13,7 +15,9 @@ services:
     depends_on: [ database ]
     ports:
       - "80"
-
+    networks:
+      - ado-test-network
+  
   conjur-server:
     image: nginx:alpine
     ports:
@@ -26,3 +30,9 @@ services:
       - ./test/https_config/conjur.key:/cert/tls.key:ro
       - ./test/https_config/ca.crt:/ca/tls.crt:ro
     depends_on: [ conjur ]
+    networks:
+      - ado-test-network
+networks:
+  ado-test-network:
+    name: ado-test-network
+    external: true

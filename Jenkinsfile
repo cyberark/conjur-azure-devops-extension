@@ -131,10 +131,61 @@ pipeline {
       }
     }
 
-    stage('Run Tests (cloud)') {
+    stage('Run Conjur Cloud tests') {
+      stages {
+        stage('Create a Tenant') {
+          steps {
+            script {
+              TENANT = getConjurCloudTenant()
+            }
+          }
+        }
+        stage('Authenticate') {
+          steps {
+            script {
+              def id_token = getConjurCloudTenant.tokens(
+                infrapool: INFRAPOOL_EXECUTORV2_AGENT_0,
+                identity_url: "${TENANT.identity_information.idaptive_tenant_fqdn}",
+                username: "${TENANT.login_name}"
+              )
+
+              def conj_token = getConjurCloudTenant.tokens(
+                infrapool: INFRAPOOL_EXECUTORV2_AGENT_0,
+                conjur_url: "${TENANT.conjur_cloud_url}",
+                identity_token: "${id_token}"
+              )
+
+              env.conj_token = conj_token
+            }
+          }
+        }
+        stage('Run tests against Tenant') {
+          environment {
+            INFRAPOOL_CONJUR_APPLIANCE_URL="${TENANT.conjur_cloud_url}"
+            INFRAPOOL_CONJUR_AUTHN_LOGIN="${TENANT.login_name}"
+            INFRAPOOL_CONJUR_AUTHN_TOKEN="${env.conj_token}"
+          }
+          steps {
+            script {
+              INFRAPOOL_EXECUTORV2_AGENT_0.agentSh "./secretBatchRetrievalConnector/bin/test cloud"
+            }
+          }
+        }
+      }
+
+      post {
+        always {
+          script {
+            deleteConjurCloudTenant("${TENANT.id}")
+          }
+        }
+      }
+    }
+
+    stage('Cleanup') {
       steps {
         script {
-          INFRAPOOL_EXECUTORV2_AGENT_0.agentSh 'summon ./secretBatchRetrievalConnector/bin/test cloud'
+          INFRAPOOL_EXECUTORV2_AGENT_0.agentSh 'rm -rf /tmp/npmrc'
         }
       }
     }
