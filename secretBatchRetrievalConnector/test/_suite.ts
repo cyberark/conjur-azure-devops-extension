@@ -42,18 +42,14 @@ describe("Fetch secret", () => {
         const runner: MockTestRunner = new MockTestRunner(testPath);
         await runner.runAsync();
 
-    const maskPlain = "##vso[task.setsecret]plain-secret-value";
+        const maskPlain = "##vso[task.setsecret]plain-secret-value";
         const maskNestedJson = "##vso[task.setsecret]{\"nested\":\"nested-secret-value\"}";
         const maskNestedLeaf = "##vso[task.setsecret]nested-secret-value";
         const setVarPlain = "##vso[task.setvariable variable=PLAIN_SECRET;";
         const setVarNested = "##vso[task.setvariable variable=NESTED_SECRET;";
 
         assert.ok(runner.succeeded, "masking scenario should succeed");
-    assert.ok(
-        assert.ok(runner.stdout.indexOf(maskNestedJson) >= 0, "should register JSON secret for masking");
-        assert.ok(runner.stdout.indexOf(maskNestedLeaf) >= 0, "should register nested JSON values for masking");
-
-    );
+        const plainMaskIndex = runner.stdout.indexOf(maskPlain);
         const plainVarIndex = runner.stdout.indexOf(setVarPlain);
         const nestedMaskIndex = runner.stdout.indexOf(maskNestedJson);
         const nestedVarIndex = runner.stdout.indexOf(setVarNested);
