@@ -17,3 +17,10 @@ function conjurExec() {
 function clientExec() {
   dockerCompose exec -T client "$@"
 }
+
+function make_network(){
+  local name="$1"
+  if ! docker network inspect "$name" > /dev/null 2>&1; then
+    docker network create "$name"
+  fi
+}
