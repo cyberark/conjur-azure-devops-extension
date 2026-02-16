@@ -10,14 +10,12 @@ const plainSecretPath = "data/secret/plain";
 const nestedSecretPath = "data/secret/json";
 
 class MockRequest extends EventEmitter {
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars
 	write(_data: any): void { /* intentionally empty */ }
 	end(): void { /* intentionally empty */ }
 }
 
 const createMockHttpsModule = () => {
 	return {
-		// eslint-disable-next-line @typescript-eslint/no-unused-vars
 		request: (options: any, callback: (res: any) => void) => {
 			const pathValue: string = options?.path || "";
 			let body = "";
