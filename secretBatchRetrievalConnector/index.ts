@@ -8,6 +8,7 @@ import { getFederatedWorkloadIdentityAccessToken } from "./token-generator";
 import * as querystring from 'querystring';
 // @ts-ignore
 import * as forge from 'node-forge';
+import { IssueSource } from 'azure-pipelines-task-lib/internal';
 
 let integrationName: string = "Azure DevOps Extension";
 let integrationType: string = "cybr-secretsmanager";
@@ -23,7 +24,7 @@ function buildTelemetryHeader() {
     telemetryHeader += "&it=" + integrationType;
 
     telemetryHeader += "&vn=" + vendorName;
-    if (vendorVersion != null) {
+    if (vendorVersion !== null) {
         telemetryHeader += "&vv=" + vendorVersion;
     }
     return Buffer.from(telemetryHeader).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -63,10 +64,10 @@ function normalizeCertificate(certContent: string): string {
 function validateCertificate(cert: forge.pki.Certificate, caStore: forge.pki.CaStore): boolean {
     try {
         forge.pki.verifyCertificateChain(caStore, [cert]);
-        console.log('Certificate chain is valid and trusted');
+        tl.debug('Certificate chain is valid and trusted');
         const currentDate = new Date();
         if (cert.validity.notBefore <= currentDate && cert.validity.notAfter >= currentDate) {
-            console.log("Certificate is valid.");
+            tl.debug("Certificate is valid.");
             return true;
         } else {
             tl.setResult(tl.TaskResult.Failed, `Certificate is expired.`);
@@ -89,7 +90,6 @@ function validatePemCertificate(certContent: string) {
 
     const parsedCerts = certs.map(cert => forge.pki.certificateFromPem(cert));
     const caStore = forge.pki.createCaStore();
-    console.log("parsedCerts.length:: ", parsedCerts.length);
 
     if (parsedCerts.length >= 2) {
         const endEntityCert = parsedCerts[0];
@@ -114,10 +114,10 @@ function validatePemCertificate(certContent: string) {
 async function getValidCertificate(certContent: string | undefined) {
     if (certContent) {
         try {
-            console.log("Validating provided certificate content...");
+            tl.debug("Validating provided certificate content...");
             return validatePemCertificate(certContent);
         } catch (error: any) {
-            console.warn(`Invalid certificate content: ${error.message}. `);
+            tl.warning(`Invalid certificate content: ${error.message}. `);
         }
     }
 }
@@ -146,14 +146,14 @@ function sendHttpRequest(hostname: string, endpoint: string, method: 'GET' | 'PO
     const dataLength = data ? data.length : 0;
     let proxyAgent: typeof HttpsProxyAgent | null = null;
 
-    if (tl.getVariable('Agent.proxyUrl') != undefined) {
+    if (tl.getVariable('Agent.proxyUrl') !== undefined) {
         const proxyUrl = getProxyUrl();
         proxyAgent = new HttpsProxyAgent(proxyUrl);
     }
 
     const options = getHttpOptions(hostname, endpoint, method, dataLength, authorization, proxyAgent);
 
-    if (certContent && certContent != "undefined" && certContent != undefined) {
+    if (certContent && certContent !== "undefined" && certContent !== undefined) {
         try {
             const validatedCertContent = validatePemCertificate(certContent);
             if (validatedCertContent === undefined) {
@@ -161,13 +161,10 @@ function sendHttpRequest(hostname: string, endpoint: string, method: 'GET' | 'PO
             }
             options.ca = [validatedCertContent]; // Add certificate to the options
         } catch (error: any) {
-            tl.setResult(tl.TaskResult.Failed, `Invalid CA certificate: ${error.message}`);
+            tl.setResult(tl.TaskResult.Failed, `Invalid CA certificate: ${error?.message || 'Unknown error'}`);
             return Promise.reject(error);  // Reject the promise if the certificate is invalid
         }
     }
-    // Object.entries(options).forEach(([key, value]) => {
-    //     console.log(`Print values :::: ${key}: ${JSON.stringify(value)}`);
-    //   });
 
     return new Promise((resolve, reject) => {
         const responseBody: any[] = [];
@@ -182,7 +179,6 @@ function sendHttpRequest(hostname: string, endpoint: string, method: 'GET' | 'PO
         });
 
         req.on('error', (error) => {
-            console.log("error coming from server in response..........");
             tl.setResult(tl.TaskResult.Failed, `${error}`);
         });
 
@@ -210,7 +206,7 @@ function sendHttpRequestJWT(hostname: string, endpoint: string, accessToken: str
         "content-type": "application/x-www-form-urlencoded"
     };
 
-    if (certContent && certContent != "undefined" && certContent != undefined) {
+    if (certContent && certContent !== "undefined" && certContent !== undefined) {
         try {
             const validatedCertContent = validatePemCertificate(certContent) || "";
             options.ca = [validatedCertContent]; // Add certificate to the options
@@ -267,15 +263,22 @@ function getSecretsPath(hostname: string, token: string, secretPath: any[], cert
     return sendHttpRequest(hname, endpoint, 'GET', token, null, certContent)
 }
 
+/**
+ * Creates a JSON reviver function that masks secrets during parsing.
+ * This ensures all string values (including nested JSON) are masked before being used.
+ * @param shouldParseNested - If true, attempts to parse string values as JSON to mask nested secrets
+ */
 const createMaskReviver = (shouldParseNested: boolean = false) => (key: string, value: any) => {
     if (typeof value === "string") {
         if (shouldParseNested) {
             try {
+                // Recursively parse and mask nested JSON secrets (side-effect only)
                 JSON.parse(value, createMaskReviver(false));
             } catch (e) {
-                // Not valid JSON, proceed with raw value
+                // Not valid JSON, will mask as plain string value
             }
         }
+        // Mask the secret value to prevent it from appearing in logs
         tl.setSecret(value);
     }
     return value;
@@ -290,14 +293,14 @@ async function fetchSecretsWithFallback(hostname: string, account: string, token
 
         // Check if batch retrieval returned an error
         if ('error' in conjurSecret) {
-            console.log("Batch retrieval failed, falling back to single secret fetch at a time");
+            tl.warning("Batch retrieval failed, falling back to single secret fetch at a time");
             return await fetchSecretsIndividually(hostname, account, token, secretMapping, certContent);
         }
 
-        console.log("Batch retrieval successful");
+        tl.debug("Batch retrieval successful");
         return conjurSecret;
     } catch (e: any) {
-        tl.setResult(tl.TaskResult.Failed, `Failed to parse JSON response: ${e.message}`);
+        tl.setResult(tl.TaskResult.Failed, `Failed to parse JSON response: ${e?.message || 'Unknown parsing error'}`);
         throw e;
     }
 }
@@ -309,17 +312,18 @@ async function fetchSecretsIndividually(hostname: string, account: string, token
         try {
             const data = await getASecret(hostname, account, token, secretPath, certContent);
             try {
+                // Attempt to parse as JSON to mask nested secrets
                 JSON.parse(data, createMaskReviver(false));
             } catch (e) {
-                // Not valid JSON, proceed with raw value
+                // Not valid JSON, proceed with raw value (already masked by createMaskReviver if needed)
             }
             results[secretPath] = data.toString();
         } catch (err: any) {
-            tl.setResult(tl.TaskResult.Failed, err.message);
+            tl.setResult(tl.TaskResult.Failed, err?.message || `Failed to retrieve secret: ${secretPath}`);
             throw err;
         }
     }
-    console.log("Individual secret retrieval successful ", results);
+    tl.debug("Individual secret retrieval successful ");
     return results;
 }
 
@@ -328,8 +332,8 @@ function setAzureSecrets(secretValues: { [key: string]: string }, secretPaths: I
         var items: string[] = key.split(":");
         var ele: string = items[items.length - 1];
         tl.setVariable(secretPaths[ele], secretValues[key], true);
-        if (debug_mode == true)
-            console.log(`Set conjur secret '${ele}' to azure variable '${secretPaths[ele]}'`);
+        if (debug_mode === true)
+            tl.debug(`Set conjur secret '${ele}' to azure variable '${secretPaths[ele]}'`);
     }
 }
 
@@ -356,21 +360,24 @@ function batchSecretRetrieval(hostname: string, account: string, token: string, 
         } else {
             tl.setResult(tl.TaskResult.Failed, `Secret path not found in required format at line '${line}'. Format required eg: "SECRET_VAR: !var /secret/path"`);
         }
-    }).on('close', async function (line: string) {
-        for (let key in secret) {
-            secretsPath.push(account + ":variable:" + encodeURIComponent(key));
-        }
-        if (secretsPath.length > 0) {
+    }).on('close', function () {
+        // Wrap async logic to properly handle promise rejections in event handler
+        (async () => {
             try {
-                const secretValues = await fetchSecretsWithFallback(hostname, account, token, secretsPath, secret, certContent);
-                setAzureSecrets(secretValues, secret, debug_mode);
-                token = "";
+                for (let key in secret) {
+                    secretsPath.push(account + ":variable:" + encodeURIComponent(key));
+                }
+                if (secretsPath.length > 0) {
+                    const secretValues = await fetchSecretsWithFallback(hostname, account, token, secretsPath, secret, certContent);
+                    setAzureSecrets(secretValues, secret, debug_mode);
+                    token = "";
+                } else {
+                    tl.setResult(tl.TaskResult.Failed, 'No data or secret path not found in required format');
+                }
             } catch (err: any) {
-                tl.setResult(tl.TaskResult.Failed, err.message);
+                tl.setResult(tl.TaskResult.Failed, err?.message || 'Unknown error during secret retrieval');
             }
-        } else {
-            return tl.setResult(tl.TaskResult.Failed, 'No data or secret path not found in required format');
-        }
+        })();
     }).on('error', function (err: Error) {
         tl.setResult(tl.TaskResult.Failed, err.message);
     });
@@ -383,7 +390,7 @@ type ISecret = {
 
 function createISecret(line: string, secret: ISecret): ISecret {
     var secretSections = line.split(": !var ");
-    if (secretSections.length != 2) {
+    if (secretSections.length !== 2) {
         tl.setResult(tl.TaskResult.Failed, `Failed to retrieve secret name and path from '${line}'`)
     }
     var secretName = secretSections[0].trim();
@@ -406,7 +413,7 @@ async function run() {
         let apiKey: string = "";
         let certContent: string = "";
 
-        if (authnType == "jwt") {
+        if (authnType === "jwt") {
             ep = tl.getInput('ConjurJWTService', true) || "";
             connectedServiceName = tl.getInput('serviceNameAzureRM', false) || "";
             accessToken = await getFederatedWorkloadIdentityAccessToken(connectedServiceName) || "";
@@ -421,19 +428,18 @@ async function run() {
         var hostname = tl.getEndpointUrlRequired(ep) || "";
         var account = tl.getEndpointDataParameter(ep, 'conjuraccount', false) || "";
 
-        if (tl.getVariable('System.Debug') == 'true')
+        if (tl.getVariable('System.Debug') === 'true')
             debug_mode = true;
         else
             debug_mode = false;
 
         try {
             certContent = tl.getEndpointDataParameter(ep, 'cacert', true) || "";
-            console.log("certContent from :: ", certContent == "undefined")
-            if (certContent && certContent != "undefined" && certContent != undefined) {
-                const validCertContent = await getValidCertificate(certContent);
+            if (certContent && certContent !== "undefined" && certContent !== undefined) {
+                await getValidCertificate(certContent);
             }
         } catch (err: any) {
-            tl.setResult(tl.TaskResult.Failed, err.message);
+            tl.setResult(tl.TaskResult.Failed, err?.message || 'Certificate validation error');
         }
 
         var path = require('path');
@@ -446,7 +452,7 @@ async function run() {
         hostname = removeHttps(hostname);
 
         // fetch the secrets
-        if (authnType == "api") {
+        if (authnType === "api") {
             authenticate(hostname, account, username, apiKey, authnType, "", "", "", certContent)
                 .then((data) => batchSecretRetrieval(hostname, account, data.toString(), secretYml, debug_mode, certContent))
                 .catch((err) => tl.setResult(tl.TaskResult.Failed, err.message))
