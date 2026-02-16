@@ -15,7 +15,8 @@ services:
       CONJUR_ACCOUNT:
       CONJUR_AUTHN_LOGIN:
       CONJUR_AUTHN_API_KEY:
-      CONJUR_SSL_CERTIFICATE:     
+      CONJUR_SSL_CERTIFICATE:
+      TARGET:     
     networks:
       - ado-test-network
 networks:

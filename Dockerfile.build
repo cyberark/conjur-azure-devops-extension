@@ -18,12 +18,14 @@ RUN --mount=type=secret,id=npmrc \
       npm config set registry "http://localhost" ; \
       npm install -d -g --userconfig /run/secrets/npmrc ; \
       npm install -d -g tfx-cli --userconfig /run/secrets/npmrc ; \
+      npm install -d -g typescript --userconfig /run/secrets/npmrc ; \
       npm update --userconfig /run/secrets/npmrc ; \
       rm -fv package-lock.json ; \
     else \
       echo "Installing npm packages" ; \
       npm install -d -g ; \
       npm install -d -g tfx-cli ; \
+      npm install -d -g typescript ; \
       npm update; \
       rm -f package-lock.json ; \
     fi

@@ -161,6 +161,8 @@ configureThroughCli() {
   clientExec conjur variable set -i azure-example/dbpass -v SECRETXcLhn23MJcimV
   clientExec conjur variable set -i azure-example/database/username -v azure_user
   clientExec conjur variable set -i azure-example/user-name -v azure_test_user
+  clientExec conjur variable set -i azure-example/json -v '{"nested":"nested-secret-value"}'
+  
   api_key=$(clientExec conjur host rotate-api-key --id azure-example/ado-test-host)
   echo "$api_key" > "secretBatchRetrievalConnector/test/apikey.txt"
   export CONJUR_AUTHN_LOGIN="host/azure-example/ado-test-host"
@@ -189,7 +191,7 @@ configureThroughAPI() {
   set_conjur_cloud_variable "data/azure-example/dbpass" "SEcretXcLhn23MJcimV"
   set_conjur_cloud_variable "data/azure-example/database/username" "azure_user"
   set_conjur_cloud_variable "data/azure-example/user-name" "azure_test_user"
-  
+  set_conjur_cloud_variable "data/azure-example/json" '{"nested":"nested-secret-value"}'
   echo ">> Rotating host API key"
   # Rotate host API key
   api_key=$(rotate_conjur_cloud_host_key "data/azure-example/ado-test-host")
