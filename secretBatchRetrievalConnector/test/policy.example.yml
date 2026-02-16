@@ -2,6 +2,7 @@
   - !variable dbpass
   - !variable database/username
   - !variable user-name
+  - !variable json
 
 - !layer authorized
 - !layer unauthorized

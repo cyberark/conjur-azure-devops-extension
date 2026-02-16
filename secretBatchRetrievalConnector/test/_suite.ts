@@ -38,16 +38,16 @@ describe("Fetch secret", () => {
 	});
 
 	it("should register secrets for masking before setting variables", async () => {
-		const testPath = path.join(__dirname, "masking.js");
+		const testPath = path.join(__dirname, "success.js");
 		const runner: MockTestRunner = new MockTestRunner(testPath);
 		await runner.runAsync();
 		console.log(runner.stdout);
 		console.log("printv:: ", runner.errorIssues);
 
-		const maskPlain = "##vso[task.setsecret]plain-secret-value";
+		const maskPlain = "##vso[task.setsecret]SECRETXcLhn23MJcimV";
 		const maskNestedJson = "##vso[task.setsecret]{\"nested\":\"nested-secret-value\"}";
-		const setVarPlain = "##vso[task.setvariable variable=PLAIN_SECRET;";
-		const setVarNested = "##vso[task.setvariable variable=NESTED_SECRET;";
+		const setVarPlain = "##vso[task.setvariable variable=SECRET;";
+		const setVarNested = "##vso[task.setvariable variable=JSON_SECRET;";
 
 		assert.ok(runner.succeeded, "masking scenario should succeed");
 		const plainMaskIndex = runner.stdout.indexOf(maskPlain);
