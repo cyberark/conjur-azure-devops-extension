@@ -8,7 +8,6 @@ import { getFederatedWorkloadIdentityAccessToken } from "./token-generator";
 import * as querystring from 'querystring';
 // @ts-ignore
 import * as forge from 'node-forge';
-import { IssueSource } from 'azure-pipelines-task-lib/internal';
 
 let integrationName: string = "Azure DevOps Extension";
 let integrationType: string = "cybr-secretsmanager";
@@ -189,8 +188,9 @@ function sendHttpRequest(hostname: string, endpoint: string, method: 'GET' | 'PO
 
 function getProxyUrl(): string | undefined {
     const proxyUrl = tl.getVariable('Agent.proxyUrl');
-    if (proxyUrl !== undefined && tl.getVariable('Agent.proxyUsername') !== undefined) {
-        return `${proxyUrl.split("://")[0]}://` + `${tl.getVariable('Agent.proxyUsername')}:${tl.getVariable('Agent.proxyPassword')}@` + `${proxyUrl.split("://")[1]}`;
+    const proxyUsername = tl.getVariable('Agent.proxyUsername');
+    if (proxyUrl !== undefined && proxyUsername !== undefined) {
+        return `${proxyUrl.split("://")[0]}://` + `${proxyUsername}:${tl.getVariable('Agent.proxyPassword')}@` + `${proxyUrl.split("://")[1]}`;
     }
     return proxyUrl;
 }
@@ -208,7 +208,10 @@ function sendHttpRequestJWT(hostname: string, endpoint: string, accessToken: str
 
     if (certContent && certContent !== "undefined" && certContent !== undefined) {
         try {
-            const validatedCertContent = validatePemCertificate(certContent) || "";
+            const validatedCertContent = validatePemCertificate(certContent);
+            if (validatedCertContent === undefined) {
+                return Promise.reject(new Error('Invalid CA certificate'));
+            }
             options.ca = [validatedCertContent]; // Add certificate to the options
         } catch (error: any) {
             tl.setResult(tl.TaskResult.Failed, `Invalid CA certificate: ${error.message}`);
@@ -362,22 +365,20 @@ function batchSecretRetrieval(hostname: string, account: string, token: string, 
         }
     }).on('close', function () {
         // Wrap async logic to properly handle promise rejections in event handler
-        (async () => {
-            try {
-                for (let key in secret) {
-                    secretsPath.push(account + ":variable:" + encodeURIComponent(key));
-                }
-                if (secretsPath.length > 0) {
-                    const secretValues = await fetchSecretsWithFallback(hostname, account, token, secretsPath, secret, certContent);
-                    setAzureSecrets(secretValues, secret, debug_mode);
-                    token = "";
-                } else {
-                    tl.setResult(tl.TaskResult.Failed, 'No data or secret path not found in required format');
-                }
-            } catch (err: any) {
-                tl.setResult(tl.TaskResult.Failed, err?.message || 'Unknown error during secret retrieval');
+        void (async () => {
+            for (let key in secret) {
+                secretsPath.push(account + ":variable:" + encodeURIComponent(key));
             }
-        })();
+            if (secretsPath.length > 0) {
+                const secretValues = await fetchSecretsWithFallback(hostname, account, token, secretsPath, secret, certContent);
+                setAzureSecrets(secretValues, secret, debug_mode);
+                token = "";
+            } else {
+                tl.setResult(tl.TaskResult.Failed, 'No data or secret path not found in required format');
+            }
+        })().catch((err: any) => {
+            tl.setResult(tl.TaskResult.Failed, err?.message || 'Unknown error during secret retrieval');
+        });
     }).on('error', function (err: Error) {
         tl.setResult(tl.TaskResult.Failed, err.message);
     });
