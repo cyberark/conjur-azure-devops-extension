@@ -46,7 +46,6 @@ describe("Fetch secret", () => {
 
         const maskPlain = "##vso[task.setsecret]plain-secret-value";
         const maskNestedJson = "##vso[task.setsecret]{\"nested\":\"nested-secret-value\"}";
-        const maskNestedLeaf = "##vso[task.setsecret]nested-secret-value";
         const setVarPlain = "##vso[task.setvariable variable=PLAIN_SECRET;";
         const setVarNested = "##vso[task.setvariable variable=NESTED_SECRET;";
 
