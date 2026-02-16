@@ -1,4 +1,4 @@
-import { TaskMockRunner} from "azure-pipelines-task-lib/mock-run";
+import { TaskMockRunner } from "azure-pipelines-task-lib/mock-run";
 import * as path from "path";
 import { EventEmitter } from "events";
 
