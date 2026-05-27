@@ -1,4 +1,4 @@
-FROM node:lts-trixie-slim
+FROM node:24.15.0-slim
 
 WORKDIR /secretBatchRetrieval
 
