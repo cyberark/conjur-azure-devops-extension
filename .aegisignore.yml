@@ -1,0 +1,14 @@
+policies:
+  - id: LF-007
+    reason: No address is set intentionally, so in CI we can use the current Jenkins configuration.
+
+lines:
+  - file: Dockerfile.build
+    line: 13
+    reason: Current setup uses internal artifactory and points to localhost as a fail fast fallback.
+  - file: secretBatchRetrievalConnector/Dockerfile.test
+    line: 14
+    reason: Current setup uses internal artifactory and points to localhost as a fail fast fallback.
+  - file: secretBatchRetrievalConnector/bin/publish.sh
+    line: 55
+    reason: Publish is not used currently. Will fix when we have a proper release process in place. For now, we just copy the release from github enterprise to github.com.

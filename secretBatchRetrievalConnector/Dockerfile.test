@@ -1,6 +1,6 @@
 FROM node:26.2.0-slim
 
-WORKDIR /secretBatchRetrieval
+WORKDIR /azure-trial
 
 COPY package*.json ./
 
@@ -10,20 +10,14 @@ RUN --mount=type=secret,id=npmrc \
     if [ -f /run/secrets/npmrc ]; then \
       echo "Installing npm packages from /run/secrets/npmrc" ; \
       > ~/.npmrc ; \
-      rm -f package-lock.json ; \
       if [ -f /usr/share/nodejs/npm/npmrc  ]; then echo "registry=http://localhost" > /usr/share/nodejs/npm/npmrc; fi ; \
       npm config set registry "http://localhost" ; \
-      npm install --userconfig /run/secrets/npmrc --no-registry-fallback ; \
-      npm install -d -g tfx-cli mocha concurrently typescript-coverage-report azure-pipelines-task-lib --userconfig /run/secrets/npmrc ; \
-      rm -fv package-lock.json ; \
+      npm ci --userconfig /run/secrets/npmrc ; \
     else \
       echo "Installing npm packages" ; \
-      rm -f package-lock.json ; \
-      npm install ; \
-      npm install -d -g tfx-cli mocha concurrently typescript-coverage-report azure-pipelines-task-lib ; \
-      rm -f package-lock.json ; \
+      npm ci ; \
     fi
 
 COPY . ./
 
-CMD ["sh", "-c", "npm run test && npm run ts-coverage"]
+CMD ["sh", "-c", "npm run build && npm run test && npm run ts-coverage"]

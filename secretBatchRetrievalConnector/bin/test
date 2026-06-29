@@ -219,16 +219,16 @@ runTestCase() {
       -f secretBatchRetrievalConnector/Dockerfile.test \
       -t ado-extension:${BUILD_NUMBER:-tester} \
       --progress=plain \
-      secretBatchRetrievalConnector/
+      .
   else
     echo ">> Running docker build"
     export DOCKER_BUILDKIT=1
-    export DEBUG=1 
+    export DEBUG=1
     docker build \
       -f secretBatchRetrievalConnector/Dockerfile.test \
       -t ado-extension:${BUILD_NUMBER:-tester} \
       --progress=plain \
-      secretBatchRetrievalConnector/
+      .
   fi
 
   echo ">> OSS Test Script:  Docker image built"  

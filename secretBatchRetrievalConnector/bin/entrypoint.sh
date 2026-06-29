@@ -1,9 +1,8 @@
 #!/bin/sh
 
-cd secretBatchRetrievalConnector
-npx tsc
-cd ..
-
-tfx extension create --override "{\"version\": \"$COLLECTION_VERSION\"}" --manifest-globs vss-extension.json
-
-tfx extension create --override "{\"version\": \"$COLLECTION_VERSION\"}" --manifest-globs vss-extension-dev.json
+cd /azure-trial
+npm run build
+npm run package
+npm run package-dev
+mkdir -p /vsix-output
+mv ./*.vsix /vsix-output/

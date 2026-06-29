@@ -21,8 +21,8 @@ if (params.MODE == "PROMOTE") {
       cp "${assetDirectory}/CyberArk.cyberark-conjur-credentials-${targetVersion}.vsix" "./CyberArk.cyberark-conjur-credentials-${targetVersion}.vsix"
       
       export TARGET_VERSION="${targetVersion}"
-      summon -f ./secrets_publish.yml ./secretBatchRetrievalConnector/bin/publish.sh
     """
+      // summon -f ./secrets_publish.yml ./secretBatchRetrievalConnector/bin/publish.sh
   }
   // here we copy the release from github enterprise to github.com
   release.copyEnterpriseRelease(params.VERSION_TO_PROMOTE)
