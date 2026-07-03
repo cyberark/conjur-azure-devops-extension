@@ -22,7 +22,6 @@ if (params.MODE == "PROMOTE") {
       
       export TARGET_VERSION="${targetVersion}"
     """
-      // summon -f ./secrets_publish.yml ./secretBatchRetrievalConnector/bin/publish.sh
   }
   // here we copy the release from github enterprise to github.com
   release.copyEnterpriseRelease(params.VERSION_TO_PROMOTE)
