@@ -61,7 +61,10 @@ build_and_package_vsxi() {
   export COLLECTION_VERSION="$(cat "$REPO/VERSION" | cut -d'-' -f1)"
 
   echo "> Building and packaging vsxi with version: $COLLECTION_VERSION"
-  docker run --rm --volume "$PWD"/:/azure-trial -e COLLECTION_VERSION=$COLLECTION_VERSION node-docker
+  CONTAINER=$(docker create -e COLLECTION_VERSION=$COLLECTION_VERSION node-docker)
+  docker start --attach "$CONTAINER"
+  docker cp "$CONTAINER":/vsix-output/. "$PWD/"
+  docker rm "$CONTAINER"
 }
 
 repo_root() {
