@@ -37,6 +37,20 @@ describe("Fetch secret", () => {
 		assert.ok(runner.errorIssues.length > 0, "should not display the secret as invalid secret variables");
 	});
 
+	it("should skip comment lines, blank lines, and document separators in secrets.yml", async () => {
+		let testPath = path.join(__dirname, "comment_support.js");
+		const runner: MockTestRunner = new MockTestRunner(testPath);
+		await runner.runAsync();
+		console.log(runner.stdout);
+		console.log("printv:: ", runner.errorIssues);
+		// Parsing must succeed past comments — the only failure should be
+		// a network error reaching the fake localhost endpoint, not a format error.
+		assert.ok(
+			!runner.errorIssues.some(issue => issue.includes("Secret path not found in required format")),
+			"should not fail with a parsing error caused by comment lines or blank lines"
+		);
+	});
+
 	it("should register secrets for masking before setting variables", async () => {
 		const testPath = path.join(__dirname, "success.js");
 		const runner: MockTestRunner = new MockTestRunner(testPath);
