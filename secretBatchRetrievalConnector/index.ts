@@ -358,7 +358,11 @@ function batchSecretRetrieval(hostname: string, account: string, token: string, 
         console: false
     });
     readInterface.on('line', function (line: string) {
-        if (line.toString().includes(': !var')) {
+        const trimmedLine = line.toString().trim();
+        if (trimmedLine === '' || trimmedLine.startsWith('#') || trimmedLine === '---') {
+            return;
+        }
+        if (trimmedLine.includes(': !var')) {
             createISecret(line, secret);
         } else {
             tl.setResult(tl.TaskResult.Failed, `Secret path not found in required format at line '${line}'. Format required eg: "SECRET_VAR: !var /secret/path"`);
@@ -395,7 +399,8 @@ function createISecret(line: string, secret: ISecret): ISecret {
         tl.setResult(tl.TaskResult.Failed, `Failed to retrieve secret name and path from '${line}'`)
     }
     var secretName = secretSections[0].trim();
-    var secretPath = secretSections[1].trim();
+    // Strip inline YAML comments (space + # signals a comment per the YAML spec)
+    var secretPath = secretSections[1].split(' #')[0].trim();
     secret[secretPath] = secretName;
     return secret;
 }
