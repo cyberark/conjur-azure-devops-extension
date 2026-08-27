@@ -173,6 +173,96 @@
           }
         },
         {
+          "id": "service-endpoint-conjur-cert",
+          "description": "Service endpoint type for Cyberark Conjur certificate authentication connections",
+          "type": "ms.vss-endpoint.service-endpoint-type",
+          "targets": [ "ms.vss-endpoint.endpoint-types" ],
+
+          "properties": {
+            "name": "ConjurCertSC",
+            "displayName": "Conjur Certificate Batch Secrets Server Connection",
+            "url": {
+              "displayName": "URL to Conjur Endpoint"
+            },
+            "authenticationSchemes": [
+              {
+                "type": "ms.vss-endpoint.endpoint-auth-scheme-none"
+              }
+            ],
+            "inputDescriptors": [
+              {
+                "id": "conjuraccount",
+                "name": "Conjur Account Name",
+                "description": "Account Name of the Conjur Instance",
+                "isConfidential": false,
+                "inputMode": "passwordbox",
+                "validation": {
+                  "isRequired": true,
+                  "dataType": "string",
+                  "maxLength": 150
+                }
+              },
+              {
+                "id": "conjurserviceid",
+                "name": "Service Id",
+                "description": "Certificate authenticator service ID (policy id), for example: acme-vm",
+                "isConfidential": false,
+                "inputMode": "passwordbox",
+                "validation": {
+                  "isRequired": true,
+                  "dataType": "string",
+                  "maxLength": 100
+                }
+              },
+              {
+                "id": "conjurhostid",
+                "name": "Host Id",
+                "description": "Full URL-encoded workload ID (e.g. host/data/vm-workloads/vm-01). Not required for SPIFFE host-mode requests.",
+                "inputMode": "passwordbox",
+                "isConfidential": false,
+                "validation": {
+                  "isRequired": false,
+                  "dataType": "string",
+                  "maxLength": 300
+                }
+              },
+              {
+                "id": "clientcert",
+                "name": "Client Certificate",
+                "description": "Workload client certificate in PEM format (used in mutual TLS handshake)",
+                "inputMode": "textarea",
+                "isConfidential": true,
+                "validation": {
+                  "isRequired": true,
+                  "dataType": "string"
+                }
+              },
+              {
+                "id": "clientkey",
+                "name": "Client Private Key",
+                "description": "Workload client private key in PEM format",
+                "inputMode": "textarea",
+                "isConfidential": true,
+                "validation": {
+                  "isRequired": true,
+                  "dataType": "string"
+                }
+              },
+              {
+                "id": "cacert",
+                "name": "Conjur CA Cert",
+                "description": "Conjur server CA Certificate Content in PEM format (leave empty to use system trust store)",
+                "inputMode": "textarea",
+                "isConfidential": false,
+                "validation": {
+                  "isRequired": false,
+                  "dataType": "string"
+                }
+              }
+            ]
+          }
+        },
+        {
             "id": "secretBatchRetrievalConnector",
             "description": "Task for retrieveing secrets from CyberArk Conjur using API key",
             "type": "ms.vss-distributed-task.task",

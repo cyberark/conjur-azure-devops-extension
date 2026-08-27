@@ -30,7 +30,8 @@
         "helpMarkDown": "",
         "options": {
             "api": "api",
-            "jwt": "jwt"
+            "jwt": "jwt",
+            "cert": "cert"
         },
         "properties": {
             "EditableOptions": "False"
@@ -52,6 +53,15 @@
         "defaultValue": "",
         "required": true,
         "visibleRule": "authntype = jwt",
+        "helpMarkDown": "Select the Conjur end point to use."
+      },
+      {
+        "name": "ConjurCertService",
+        "type": "connectedService:ConjurCertSC",
+        "label": "Conjur service/server end point",
+        "defaultValue": "",
+        "required": true,
+        "visibleRule": "authntype = cert",
         "helpMarkDown": "Select the Conjur end point to use."
       },
       {

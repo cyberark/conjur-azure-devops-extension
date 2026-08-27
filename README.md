@@ -1,5 +1,5 @@
 # Conjur Azure DevOps Extension 
-Azure Devops Task Extension with API Key and JWT Authentication mechanism for supporting batch retrieval of secrets from the Cyberark Conjur Secrets Manager in secured way through Azure DevOps Pipeline.
+Azure Devops Task Extension with API Key, JWT, and Certificate Authentication mechanisms for supporting batch retrieval of secrets from the Cyberark Conjur Secrets Manager in a secured way through Azure DevOps Pipeline.
 
 The Authentication parameters to connect to Conjur Server are configured in Service Connection.
 
@@ -15,6 +15,7 @@ The following features are available with the Azure DevOps Extension:
 
 * API authentication
 * JWT authentication
+* Certificate authentication (mTLS via X.509 client certificate)
 * Batch retrieval of secrets from Conjur Server with help of secured Service Connection
 
 ## Limitations
@@ -339,6 +340,154 @@ conjur policy load -f authn-grantapp.yaml -b conjur/authn-jwt/azure
 ```
 conjur policy load -f vault-permission.yaml -b data/vault/Secret_Safe
 ```
+### This section describes how to set up Certificate Authentication (authn-cert) ###
+
+The certificate authenticator lets workloads authenticate to Conjur using an X.509 client certificate via mutual TLS (mTLS). No API key or JWT token exchange is required — trust is established through the TLS handshake.
+
+> **Conjur Cloud**: `authn-cert` is available **only via Secrets Manager Edge**. The URL in the Service Connection must point to your Edge instance, not the main Conjur Cloud endpoint.
+
+#### 1. Define the Certificate Authenticator policy
+
+**Conjur OSS / Enterprise** — create `auth-cert.yml` and load to `root`:
+
+```yaml
+- !policy
+  id: conjur/authn-cert/my-cert-auth
+  body:
+    - !webservice
+
+    # Optional: CRL (certificate revocation list) URL
+    # - !variable crl-url
+
+    - !group apps
+
+    - !permit
+      role: !group apps
+      privilege: [read, authenticate]
+      resource: !webservice
+
+    - !group
+      id: operators
+
+    - !permit
+      role: !group operators
+      privilege: [read, update]
+      resource: !webservice
+```
+
+```bash
+conjur policy load -b root -f auth-cert.yml
+```
+
+**Conjur Cloud** — create `auth-cert.yml` with just the authenticator name as `id`, and load to `conjur/authn-cert`:
+
+```yaml
+- !policy
+  id: my-cert-auth
+  body:
+    - !webservice
+
+    - !variable ca-cert        # required: CA bundle used to validate client certificates (PEM)
+    # - !variable crl-url
+
+    - !group apps
+
+    - !permit
+      role: !group apps
+      privilege: [read, authenticate]
+      resource: !webservice
+
+    - !group
+      id: operators
+
+    - !permit
+      role: !group operators
+      privilege: [read, update]
+      resource: !webservice
+```
+
+```bash
+conjur policy load -b conjur/authn-cert -f auth-cert.yml
+```
+
+Then set the CA certificate variable (Cloud only):
+
+```bash
+conjur variable set -i conjur/authn-cert/my-cert-auth/ca-cert -v "$(cat root-ca.crt)"
+```
+
+#### 2. Define the workload host and grant access
+
+**Conjur OSS / Enterprise** — create `workload-host.yml` and load to `root`:
+
+```yaml
+- !policy
+  id: vm-workloads
+  body:
+    - !host
+      id: vm-01
+      annotations:
+        authn-cert/my-cert-auth/cn: vm-01.example.com
+
+- !grant
+  role: !group conjur/authn-cert/my-cert-auth/apps
+  member: !host vm-workloads/vm-01
+```
+
+```bash
+conjur policy load -b root -f workload-host.yml
+```
+
+**Conjur Cloud** — create `workload-host.yml`, load to `data`, then grant to the authenticator's `apps` group:
+
+```yaml
+# workload-host.yml
+- !policy
+  id: vm-workloads
+  body:
+    - !group
+
+    - !host
+      id: vm-01
+      annotations:
+        authn-cert/my-cert-auth/cn: vm-01.example.com
+
+    - !grant
+      role: !group
+      member: !host vm-01
+```
+
+```bash
+conjur policy load -b data -f workload-host.yml
+```
+
+```yaml
+# authn-cert-grant.yml
+- !grant
+  role: !group apps
+  member: !group /data/vm-workloads
+```
+
+```bash
+conjur policy load -b conjur/authn-cert/my-cert-auth -f authn-cert-grant.yml
+```
+
+Valid annotation keys: `cn`, `san-uri`, `san-dns`, `san-ip`. At least one annotation must be defined.
+
+#### 3. Enable the authenticator
+
+```bash
+# OSS / Enterprise – set in the environment or config
+CONJUR_AUTHENTICATORS=authn,authn-cert/my-cert-auth
+
+# Cloud
+conjur authenticator enable --id authn-cert/my-cert-auth
+```
+
+#### 4. Issue a client certificate
+
+Issue an X.509 certificate for the workload signed by the CA registered with the authenticator. The certificate's subject field (CN or SAN) must match the annotation set on the host. The workload must have access to both the certificate (PEM) and the corresponding private key (PEM).
+
 ## Azure DevOps Setup
 
 * Download Conjur Azure DevOps Extension from Azure Marketplace
@@ -383,9 +532,30 @@ ANOTHER_SECRET: !var data/vault/secrets-safe/ado_secret_apikey/username
   
 ![alt text][def6]
 
-### Service Connection for Azure Resource Manager
+### Service Connection for Certificate Authentication
 
-* Create a new service connection for Azure Resource Manager
+* In **Project Settings > Pipelines > Service connections**, create a new service connection and choose **Conjur Certificate Batch Secrets Server Connection**.
+* Fill in the following fields:
+
+| Field | Required | Description |
+| ----- | -------- | ----------- |
+| **URL to Conjur Endpoint** | Yes | Base URL of the Conjur server or Edge (e.g. `https://conjur.example.com` or `https://us-edge.example.com/api`) |
+| **Conjur Account Name** | Yes | Conjur account (e.g. `conjur`) |
+| **Service Id** | Yes | Certificate authenticator name as defined in the policy (e.g. `my-cert-auth`) |
+| **Host Id** | No | Full workload ID (e.g. `host/vm-workloads/vm-01`). Leave empty for SPIFFE host-mode authenticators |
+| **Client Certificate** | Yes | Workload X.509 client certificate in PEM format |
+| **Client Private Key** | Yes | Workload private key in PEM format (stored as a secret) |
+| **Conjur CA Cert** | No | Server CA certificate in PEM format. Leave empty if the server certificate is trusted by the system store |
+
+* In **Pipeline > Task > Batch Secret Retrieval**, set **Authenticate Type** to `cert` and select the certificate service connection.
+* Provide the path to your `secrets.yml` file (same format as API key auth):
+
+```yaml
+SECRET: !var vm-workloads/db-password
+ANOTHER_SECRET: !var vm-workloads/api-token
+```
+
+### Service Connection for Azure Resource Manager
   
 ![alt text][def7]
 

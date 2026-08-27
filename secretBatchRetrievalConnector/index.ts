@@ -240,8 +240,65 @@ function sendHttpRequestJWT(hostname: string, endpoint: string, accessToken: str
     });
 }
 
+function sendHttpRequestCert(hostname: string, endpoint: string, clientCert: string, clientKey: string, caCert?: string): Promise<string> {
+    const proxyAgent = tl.getVariable('Agent.proxyUrl') ? new HttpsProxyAgent(getProxyUrl()) : null;
+
+    const options: https.RequestOptions = {
+        agent: proxyAgent,
+        hostname: hostname,
+        port: 443,
+        path: endpoint,
+        method: 'POST',
+        headers: {
+            "Content-Type": "text/plain",
+            "Content-Length": 0,
+            "x-cybr-telemetry": buildTelemetryHeader()
+        },
+        cert: normalizeCertificate(clientCert),
+        key: normalizeCertificate(clientKey),
+    };
+
+    if (caCert && caCert !== "undefined") {
+        try {
+            const validatedCaCert = validatePemCertificate(caCert);
+            if (validatedCaCert === undefined) {
+                return Promise.reject(new Error('Invalid CA certificate'));
+            }
+            options.ca = [validatedCaCert];
+        } catch (error: any) {
+            tl.setResult(tl.TaskResult.Failed, `Invalid CA certificate: ${error?.message || 'Unknown error'}`);
+            return Promise.reject(error);
+        }
+    }
+
+    return new Promise((resolve, reject) => {
+        const responseBody: any[] = [];
+
+        try {
+            const req = https.request(options, (res) => {
+                res.on('data', (chunk) => responseBody.push(chunk));
+                res.on('end', () => resolve(responseBody.join('')));
+
+                if (res.statusCode !== 200) {
+                    tl.setResult(tl.TaskResult.Failed, `Received status code '${res.statusCode}': ${responseBody.join('')}`);
+                }
+            });
+
+            req.on('error', (error: any) => {
+                tl.setResult(tl.TaskResult.Failed, `${error}`);
+                reject(error);
+            });
+
+            req.end();
+        } catch (error: any) {
+            tl.setResult(tl.TaskResult.Failed, `TLS configuration error: ${error?.message || 'Unknown TLS error'}`);
+            reject(error);
+        }
+    });
+}
+
 // conjur api functions
-function authenticate(hostname: string, account: string, username: string, apiKey: string, type: string, hostId: string, serviceId: string, accesstoken: string, certContent?: string) {
+function authenticate(hostname: string, account: string, username: string, apiKey: string, type: string, hostId: string, serviceId: string, accesstoken: string, certContent?: string, clientCert?: string, clientKey?: string) {
     var [hname, api] = removeApi(hostname);
     switch (type) {
         case "api":
@@ -253,9 +310,18 @@ function authenticate(hostname: string, account: string, username: string, apiKe
             if (hostId) endpoint += `${encodeURIComponent(hostId)}/`
             endpoint += `authenticate`
             return sendHttpRequestJWT(hname, endpoint, accesstoken, certContent);
+        case "cert":
+            if (!clientCert || !clientKey) {
+                tl.setResult(tl.TaskResult.Failed, 'Client certificate and key are required for cert authentication');
+                return Promise.reject(new Error('Client certificate and key are required for cert authentication'));
+            }
+            var endpoint = `${api}/authn-cert/${serviceId}/${account}/`;
+            if (hostId) endpoint += `${encodeURIComponent(hostId)}/`;
+            endpoint += `authenticate`;
+            return sendHttpRequestCert(hname, endpoint, clientCert, clientKey, certContent);
         default:
-            tl.setResult(tl.TaskResult.Failed, `Invalid authentication type '${type}'. Valid types are 'apiKey'`)
-            return Promise.reject(new Error(`Invalid authentication type '${type}'. Valid types are 'apiKey'`));
+            tl.setResult(tl.TaskResult.Failed, `Invalid authentication type '${type}'. Valid types are 'api', 'jwt', 'cert'`)
+            return Promise.reject(new Error(`Invalid authentication type '${type}'. Valid types are 'api', 'jwt', 'cert'`));
     }
 }
 
@@ -418,6 +484,8 @@ async function run() {
         let username: string = "";
         let apiKey: string = "";
         let certContent: string = "";
+        let clientCert: string = "";
+        let clientKey: string = "";
 
         if (authnType === "jwt") {
             ep = tl.getInput('ConjurJWTService', true) || "";
@@ -425,6 +493,12 @@ async function run() {
             accessToken = await getFederatedWorkloadIdentityAccessToken(connectedServiceName) || "";
             serviceId = tl.getEndpointDataParameter(ep, 'conjurserviceid', false) || "";
             hostId = tl.getEndpointDataParameter(ep, 'conjurhostid', true) || "";
+        } else if (authnType === "cert") {
+            ep = tl.getInput('ConjurCertService', true) || "";
+            serviceId = tl.getEndpointDataParameter(ep, 'conjurserviceid', false) || "";
+            hostId = tl.getEndpointDataParameter(ep, 'conjurhostid', true) || "";
+            clientCert = tl.getEndpointDataParameter(ep, 'clientcert', true) || "";
+            clientKey = tl.getEndpointDataParameter(ep, 'clientkey', true) || "";
         } else {
             authnType = "api"
             ep = tl.getInput('ConjurService', true) || "";
@@ -460,6 +534,10 @@ async function run() {
         // fetch the secrets
         if (authnType === "api") {
             authenticate(hostname, account, username, apiKey, authnType, "", "", "", certContent)
+                .then((data) => batchSecretRetrieval(hostname, account, data.toString(), secretYml, debug_mode, certContent))
+                .catch((err) => tl.setResult(tl.TaskResult.Failed, err.message))
+        } else if (authnType === "cert") {
+            authenticate(hostname, account, "", "", authnType, hostId, serviceId, "", certContent, clientCert, clientKey)
                 .then((data) => batchSecretRetrieval(hostname, account, data.toString(), secretYml, debug_mode, certContent))
                 .catch((err) => tl.setResult(tl.TaskResult.Failed, err.message))
         } else {
