@@ -1,4 +1,9 @@
-FROM node:26.2.0-slim
+FROM node:26.7.0-alpine
+
+RUN mkdir -p /root/azure-pipelines-task-lib/_download/node20/node-v20.13.1-linux-x64/bin \
+    && ln -s /usr/local/bin/node \
+              /root/azure-pipelines-task-lib/_download/node20/node-v20.13.1-linux-x64/bin/node \
+    && touch /root/azure-pipelines-task-lib/_download/node20.completed
 
 WORKDIR /azure-trial
 
