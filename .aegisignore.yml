@@ -7,7 +7,7 @@ lines:
     line: 13
     reason: Current setup uses internal artifactory and points to localhost as a fail fast fallback.
   - file: secretBatchRetrievalConnector/Dockerfile.test
-    line: 14
+    line: 19
     reason: Current setup uses internal artifactory and points to localhost as a fail fast fallback.
   - file: secretBatchRetrievalConnector/bin/publish.sh
     line: 55
