@@ -1,10 +1,11 @@
-To regenerate certificates, use [this](https://github.com/conjurdemos/dap-intro/tree/main/tools/simple-certificates)
-tool:
-```sh-session
-$ ./generate_certificates 1 conjur-server
-```
+The TLS certificate and private key used by the `conjur-server` nginx proxy in
+`docker-compose.oss.yml` are **not committed** to this repo.
 
-Copy the following:
-- `certificates/ca-chain.cert.pem` -> `ca.crt`
-- `certificates/nodes/conjur-server.mycompany.local/conjur-server.mycompany.local.cert.pem` -> `conjur.crt`
-- `certificates/nodes/conjur-server.mycompany.local/conjur-server.mycompany.local.key.pem` -> `conjur.key`
+`bin/test oss` generates a throwaway root CA → intermediate CA → server
+certificate (SAN `conjur-server`) and private key on every run (see
+`generateTlsFixtures` in `bin/test`) into `generated/`, which is gitignored:
+
+- `generated/ca.crt` — intermediate + root chain, passed to the task as
+  `CONJUR_SSL_CERTIFICATE` (the task requires a chain of at least two certs)
+- `generated/conjur-fullchain.crt` — server cert + intermediate, served by nginx
+- `generated/conjur.key` — server private key

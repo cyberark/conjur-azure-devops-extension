@@ -26,9 +26,10 @@ services:
       - ./test/https_config/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./test/https_config/conjur.conf:/etc/nginx/sites-enabled/conjur.conf:ro
       - ./test/https_config/dhparams.pem:/etc/nginx/dhparams.pem:ro
-      - ./test/https_config/conjur.crt:/cert/tls.crt:ro
-      - ./test/https_config/conjur.key:/cert/tls.key:ro
-      - ./test/https_config/ca.crt:/ca/tls.crt:ro
+      # Generated at test time by bin/test (generateTlsFixtures), not committed
+      - ./test/https_config/generated/conjur-fullchain.crt:/cert/tls.crt:ro
+      - ./test/https_config/generated/conjur.key:/cert/tls.key:ro
+      - ./test/https_config/generated/ca.crt:/ca/tls.crt:ro
     depends_on: [ conjur ]
     networks:
       - ado-test-network
