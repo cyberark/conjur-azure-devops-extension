@@ -494,13 +494,13 @@ Issue an X.509 certificate for the workload signed by the CA registered with the
 * Install the extension to an Azure DevOps organization
 * Search for installed extension in Project Settings > Pipelines > Service connection > Create service connection
 
-     <img src="https://github.cyberng.com/Conjur-Enterprise/conjur-azure-devops-extension/blob/main/images/service-connection.png" width="300" height="300">
+     <img src="images/service-connection.png" width="300" height="300">
 
 ### Service Connection for API Key
 
 * Add the Conjur details in Service Connection 
 
-     <img src="https://github.cyberng.com/Conjur-Enterprise/conjur-azure-devops-extension/blob/main/images/setupSC.png" width="400" height="500">
+     <img src="images/setupSC.png" width="400" height="500">
 
 * In Pipeline > Task > Search with Batch Secret Retrieval > Select the Service Connection and provide path of secrets.yml file
 

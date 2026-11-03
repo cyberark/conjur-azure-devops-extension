@@ -26,12 +26,76 @@ main() {
   case "$TARGET" in
   "oss" | "enterprise")
     CONJUR_AUTHN_PASSWORD='SEcret12!!!!'
+    if [[ "$TARGET" == "oss" ]]; then
+      generateTlsFixtures
+    fi
     launchConjur
     ;;
   esac
 
   configureConjur
   runTestCase
+}
+
+# Generates a throwaway root CA -> intermediate CA -> server certificate/key
+# for the nginx TLS proxy (conjur-server) used by the OSS target. Nothing here
+# is committed — the output directory is gitignored and recreated on every run.
+#
+# ca.crt is the intermediate followed by the root: the task's CA certificate
+# validation (validatePemCertificate in index.ts) requires a chain of at least
+# two certificates and verifies the first against the rest.
+generateTlsFixtures() {
+  local dir="secretBatchRetrievalConnector/test/https_config/generated"
+  echo ">> Generating TLS fixtures in $dir"
+  rm -rf "$dir"
+  mkdir -p "$dir"
+
+  cat > "$dir/ca-ext.cnf" <<'EOF'
+basicConstraints = critical,CA:true
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid
+EOF
+
+  cat > "$dir/server-ext.cnf" <<'EOF'
+basicConstraints = CA:false
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:conjur-server,DNS:localhost
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+EOF
+
+  # Root CA (self-signed)
+  openssl genrsa -out "$dir/root.key" 2048
+  openssl req -new -key "$dir/root.key" -out "$dir/root.csr" \
+    -subj "/C=US/O=CyberArk/OU=Conjur/CN=ADO Extension Test Root CA"
+  openssl x509 -req -days 2 -in "$dir/root.csr" -signkey "$dir/root.key" \
+    -extfile "$dir/ca-ext.cnf" -out "$dir/root.crt"
+
+  # Intermediate CA (signed by root)
+  openssl genrsa -out "$dir/intermediate.key" 2048
+  openssl req -new -key "$dir/intermediate.key" -out "$dir/intermediate.csr" \
+    -subj "/C=US/O=CyberArk/OU=Conjur/CN=ADO Extension Test Intermediate CA"
+  openssl x509 -req -days 2 -in "$dir/intermediate.csr" \
+    -CA "$dir/root.crt" -CAkey "$dir/root.key" -CAcreateserial \
+    -extfile "$dir/ca-ext.cnf" -out "$dir/intermediate.crt"
+
+  # Server certificate (signed by intermediate)
+  openssl genrsa -out "$dir/conjur.key" 2048
+  openssl req -new -key "$dir/conjur.key" -out "$dir/conjur.csr" \
+    -subj "/C=US/O=CyberArk/OU=Conjur/CN=conjur-server"
+  openssl x509 -req -days 2 -in "$dir/conjur.csr" \
+    -CA "$dir/intermediate.crt" -CAkey "$dir/intermediate.key" -CAcreateserial \
+    -extfile "$dir/server-ext.cnf" -out "$dir/conjur.crt"
+
+  # Chain passed to the task, intermediate first (same layout as the old fixture)
+  cat "$dir/intermediate.crt" "$dir/root.crt" > "$dir/ca.crt"
+  # nginx serves leaf + intermediate so clients can build the path to the root
+  cat "$dir/conjur.crt" "$dir/intermediate.crt" > "$dir/conjur-fullchain.crt"
+
+  # nginx in the container must be able to read the key regardless of host UID
+  chmod 644 "$dir/conjur.key"
 }
 
 checkTarget() {
@@ -120,7 +184,7 @@ configureThroughCli() {
   if [[ "$TARGET" == "enterprise" ]]; then
     ssl_cert=$(conjurExec cat /opt/conjur/etc/ssl/conjur.pem)
   elif [[ "$TARGET" == "oss" ]]; then
-    ssl_cert=$(cat "secretBatchRetrievalConnector/test/https_config/ca.crt")
+    ssl_cert=$(cat "secretBatchRetrievalConnector/test/https_config/generated/ca.crt")
   else
     echo ">> No SSL certificate configured for target '$TARGET'"
     exit 1

@@ -1,1 +1,5 @@
 node_modules
+
+# TLS fixtures generated at test time by bin/test (see test/https_config/README.md)
+test/https_config/generated/
+test/https_config/conjur.key
