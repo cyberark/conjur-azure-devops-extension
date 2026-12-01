@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.3.8]
 ### Added
 - Certificate authentication (`authn-cert`): new authentication type that uses mutual TLS (mTLS) to authenticate workloads to Conjur using X.509 client certificates.
+### Changed
+- Bump the task version in `task.json` to 1.3.8 (was 1.3.1 since 1.3.4), so Azure DevOps updates the task for existing users.
+### Security
+- Upgrade node-forge to v1.4.4 (certificate chain validation, TLS and ReDoS fixes).
+- Pin follow-redirects to v1.16.3, qs to v6.17.1 and serialize-javascript to v7.1.3+ via npm overrides.
+- Upgrade the node base image to 26.13.0-alpine in Dockerfile.build and Dockerfile.test.
+- Upgrade azure-pipelines-task-lib to v5.283.3 and typescript-coverage-report (dev) to v2.1.2.
 
 ## [1.3.7]
 ### Added
